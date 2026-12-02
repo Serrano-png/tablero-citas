@@ -239,6 +239,35 @@
         font-size: 0.75rem; font-weight: 600;
         color: var(--danger); text-transform: uppercase;
       }
+      .tag {
+        display: inline-block;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 0.125rem 0.5rem;
+        font-size: 0.75rem; font-weight: 600;
+        color: var(--text);
+        background: var(--bg);
+      }
+      .tag-walkin { border-color: var(--accent); color: var(--accent); }
+      .tag-done { border-color: var(--wa); color: var(--wa); }
+      .tag-pay-efectivo { color: var(--accent); }
+      .tag-pay-transferencia { color: var(--wa); }
+      .tag-pay-pendiente { color: var(--dim); }
+      .tags-row { margin-top: 0.375rem; display: flex; flex-wrap: wrap; gap: 0.375rem; }
+      .finish-box {
+        margin-top: 0.75rem; margin-left: 6.25rem;
+        border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--surface-2); padding: 0.75rem;
+      }
+      @media (max-width: 480px) {
+        .finish-box { margin-left: 0; }
+        .appt-actions { padding-left: 0; flex-wrap: wrap; }
+      }
+      .legend { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.75rem; }
+      .legend-item { display: flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; color: var(--dim); }
+      .legend-dot { width: 0.75rem; height: 0.75rem; border-radius: 0.25rem; flex-shrink: 0; display: inline-block; }
+      .check-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.875rem; }
+      .check-row input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
       .day-title {
         font-size: 0.875rem; font-weight: 500;
         letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim);
@@ -444,6 +473,7 @@
             <div class="card" style="padding:1.25rem;text-align:center;">
               <p class="dim" style="margin:0;font-size:0.875rem;letter-spacing:0.04em;text-transform:uppercase;">Ganancias del mes</p>
               <p id="earnings" class="font-display" style="margin:0.25rem 0 0;font-size:3rem;font-weight:700;color:var(--accent);"></p>
+              <p id="earnings-split" class="small dim" style="margin:0.5rem 0 0;"></p>
               <div style="margin-top:1rem;display:flex;justify-content:center;gap:2rem;">
                 <button type="button" class="stat-btn" id="stat-completed" aria-haspopup="dialog" aria-label="Ver citas realizadas">
                   <span id="completed-count" class="stat-num" style="display:block;"></span>
@@ -462,6 +492,11 @@
             <h2 class="section-title">Ganancias por semana</h2>
             <div class="card" style="margin-top:0.5rem;padding:1rem;">
               <div id="week-chart"></div>
+              <div class="legend" aria-label="Leyenda de métodos de pago">
+                <span class="legend-item"><span class="legend-dot" style="background:var(--accent);"></span>Efectivo</span>
+                <span class="legend-item"><span class="legend-dot" style="background:var(--wa);"></span>Transferencia</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#6b5c33;"></span>Pendiente</span>
+              </div>
               <p class="xsmall dim" style="margin:0.5rem 0 0;">Toca una semana para ver cuánto se ganó cada día.</p>
               <div id="week-detail"></div>
             </div>
@@ -504,6 +539,81 @@
               <span id="canceled-card-count" class="count">0</span>
               <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--dim);" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
+          </section>
+
+          <!-- Agendar y registrar -->
+          <section aria-label="Agendar y registrar" class="section">
+            <h2 class="section-title">Agendar y registrar</h2>
+
+            <div class="card" style="margin-top:0.5rem;padding:1rem;">
+              <h3 class="subhead">Agendar manual</h3>
+              <form id="manual-form" novalidate>
+                <div style="margin-top:0.75rem;">
+                  <label class="field-label" for="manual-date">Fecha</label>
+                  <input id="manual-date" class="input" type="date" aria-label="Fecha de la cita" />
+                </div>
+                <div style="margin-top:0.75rem;">
+                  <label class="field-label" for="manual-time">Hora</label>
+                  <select id="manual-time" class="input" aria-label="Hora de la cita"></select>
+                </div>
+                <div style="margin-top:0.75rem;">
+                  <label class="field-label" for="manual-service">Servicio</label>
+                  <select id="manual-service" class="input" aria-label="Servicio">
+                    <option value="corte">Corte</option>
+                    <option value="barba">Barba</option>
+                    <option value="combo">Corte + barba</option>
+                  </select>
+                </div>
+                <div style="margin-top:0.75rem;">
+                  <label class="field-label" for="manual-name">Nombre</label>
+                  <input id="manual-name" class="input" type="text" autocomplete="off" aria-label="Nombre del cliente" />
+                </div>
+                <div style="margin-top:0.75rem;">
+                  <label class="field-label" for="manual-phone">Celular (10 dígitos)</label>
+                  <input id="manual-phone" class="input" type="tel" inputmode="numeric" autocomplete="off" aria-label="Celular (10 dígitos)" />
+                </div>
+                <label class="check-row" for="manual-eyebrows">
+                  <input id="manual-eyebrows" type="checkbox" />
+                  <span>Incluye cejas (+$50)</span>
+                </label>
+                <div style="margin-top:0.75rem;">
+                  <label class="field-label" for="manual-payment">Método de pago</label>
+                  <select id="manual-payment" class="input" aria-label="Método de pago">
+                    <option value="efectivo">Efectivo</option>
+                    <option value="transferencia">Transferencia</option>
+                  </select>
+                </div>
+                <p id="manual-error" role="alert" class="error-text hidden" style="margin-top:0.75rem;"></p>
+                <button type="submit" id="manual-btn" class="btn-accent" style="margin-top:1rem;">Agendar cita</button>
+              </form>
+            </div>
+
+            <div class="card" style="margin-top:1rem;padding:1rem;">
+              <h3 class="subhead">Registrar walk-in</h3>
+              <form id="walkin-form" novalidate>
+                <div style="margin-top:0.75rem;">
+                  <label class="field-label" for="walkin-name">Nombre</label>
+                  <input id="walkin-name" class="input" type="text" autocomplete="off" aria-label="Nombre del cliente" />
+                </div>
+                <div style="margin-top:0.75rem;">
+                  <label class="field-label" for="walkin-service">Servicio</label>
+                  <select id="walkin-service" class="input" aria-label="Servicio">
+                    <option value="corte">Corte</option>
+                    <option value="barba">Barba</option>
+                    <option value="combo">Corte + barba</option>
+                  </select>
+                </div>
+                <div style="margin-top:0.75rem;">
+                  <label class="field-label" for="walkin-payment">Método de pago</label>
+                  <select id="walkin-payment" class="input" aria-label="Método de pago">
+                    <option value="efectivo">Efectivo</option>
+                    <option value="transferencia">Transferencia</option>
+                  </select>
+                </div>
+                <p id="walkin-error" role="alert" class="error-text hidden" style="margin-top:0.75rem;"></p>
+                <button type="submit" id="walkin-btn" class="btn-accent" style="margin-top:1rem;">Registrar walk-in</button>
+              </form>
+            </div>
           </section>
         </div>
 
@@ -948,6 +1058,8 @@
 
       function normalizeAppts(rows) {
         return rows.map(function (row) {
+          var pm = (row.payment_method === "efectivo" || row.payment_method === "transferencia")
+            ? row.payment_method : null;
           return {
             id: row.id,
             date: row.appointment_date,
@@ -961,11 +1073,53 @@
             transferReference: (typeof row.transfer_reference === "string" && row.transfer_reference.trim() !== "")
               ? row.transfer_reference.trim() : null,
             canceled: row.canceled_at != null,
+            completed: row.completed_at != null,
+            completedAt: row.completed_at != null ? row.completed_at : null,
+            paymentMethod: pm,
+            isWalkin: !!row.is_walkin,
             price: apptPrice(row)
           };
         }).sort(function (a, b) {
           return a.date === b.date ? a.time.localeCompare(b.time) : a.date.localeCompare(b.date);
         });
+      }
+
+      function apptSplit(a) {
+        var out = { efectivo: 0, transferencia: 0, pendiente: 0, total: 0 };
+        if (!a || a.canceled) return out;
+        var precio = a.price || 0;
+        var anticipo = (typeof a.transferReference === "string" && a.transferReference.trim() !== "") ? 50 : 0;
+        var resto = precio - anticipo;
+        if (resto < 0) resto = 0;
+        out.total = precio;
+        if (a.paymentMethod === "efectivo") {
+          out.efectivo += resto;
+          out.transferencia += anticipo;
+        } else if (a.paymentMethod === "transferencia") {
+          out.transferencia += resto + anticipo;
+        } else {
+          out.pendiente += resto;
+          out.transferencia += anticipo;
+        }
+        return out;
+      }
+
+      function splitSummaryText(s) {
+        var txt = "Efectivo " + money(s.efectivo) + " · Transferencia " + money(s.transferencia);
+        if (s.pendiente > 0) txt += " · Pendiente " + money(s.pendiente);
+        return txt;
+      }
+
+      function monthSplit(appts) {
+        var total = { efectivo: 0, transferencia: 0, pendiente: 0, total: 0 };
+        (appts || []).forEach(function (a) {
+          var s = apptSplit(a);
+          total.efectivo += s.efectivo;
+          total.transferencia += s.transferencia;
+          total.pendiente += s.pendiente;
+          total.total += s.total;
+        });
+        return total;
       }
 
       function renderMonth(rows) {
@@ -985,6 +1139,8 @@
         });
 
         $("earnings").textContent = money(earnings);
+        var splitEl = $("earnings-split");
+        if (splitEl) splitEl.textContent = splitSummaryText(monthSplit(appts));
         $("completed-count").textContent = completed;
         $("canceled-count").textContent = canceled;
 
@@ -1178,19 +1334,32 @@
       function renderWeekChart(appts) {
         var year = state.year, month = state.month;
         var weeks = monthWeeks(year, month);
-        // Ganancias por día (solo citas no canceladas)
+        // Ganancias por día (solo citas no canceladas), divididas por método
         var byDay = {};
         appts.forEach(function (a) {
           if (a.canceled) return;
-          byDay[a.date] = (byDay[a.date] || 0) + a.price;
+          var s = apptSplit(a);
+          var cur = byDay[a.date] || { efectivo: 0, transferencia: 0, pendiente: 0, total: 0 };
+          cur.efectivo += s.efectivo;
+          cur.transferencia += s.transferencia;
+          cur.pendiente += s.pendiente;
+          cur.total += s.total;
+          byDay[a.date] = cur;
         });
         weeks.forEach(function (w) {
           w.total = 0;
+          w.efectivo = 0;
+          w.transferencia = 0;
+          w.pendiente = 0;
           w.dayData = w.days.map(function (d) {
             var ds = ymd(year, month, d);
-            var earn = byDay[ds] || 0;
+            var dd = byDay[ds] || { efectivo: 0, transferencia: 0, pendiente: 0, total: 0 };
+            var earn = dd.total;
             w.total += earn;
-            return { day: d, dateStr: ds, earnings: earn };
+            w.efectivo += dd.efectivo;
+            w.transferencia += dd.transferencia;
+            w.pendiente += dd.pendiente;
+            return { day: d, dateStr: ds, earnings: earn, efectivo: dd.efectivo, transferencia: dd.transferencia, pendiente: dd.pendiente };
           });
         });
 
@@ -1227,14 +1396,29 @@
           var x = cx - barW / 2;
           var y = baseY - h;
           var isSel = i === sel;
-          var fill = isSel ? "var(--accent)" : "#6b5c33";
           var range = weekRangeLabel(year, month, w);
           var aria = "Semana del " + range + ": " + money(w.total) + ". Ver el detalle por día.";
+          // Barras apiladas: efectivo abajo (dorado), transferencia en medio (verde), pendiente arriba (marrón)
+          var segs = [];
+          if (w.total > 0) {
+            var hEf = Math.round(h * (w.efectivo / w.total));
+            var hTr = Math.round(h * (w.transferencia / w.total));
+            var hPe = Math.max(0, h - hEf - hTr);
+            // Ajuste si pendiente es 0: que efectivo+transferencia sumen h
+            if (w.pendiente === 0) { hPe = 0; hTr = h - hEf; }
+            var curY = baseY;
+            if (hEf > 0) { curY -= hEf; segs.push('<rect class="week-bar" x="' + x + '" y="' + curY + '" width="' + barW + '" height="' + hEf + '" fill="var(--accent)"></rect>'); }
+            if (hTr > 0) { curY -= hTr; segs.push('<rect class="week-bar" x="' + x + '" y="' + curY + '" width="' + barW + '" height="' + hTr + '" fill="var(--wa)"></rect>'); }
+            if (hPe > 0) { curY -= hPe; segs.push('<rect class="week-bar" x="' + x + '" y="' + curY + '" width="' + barW + '" height="' + hPe + '" fill="#6b5c33"></rect>'); }
+            if (segs.length === 0) segs.push('<rect class="week-bar" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(h, 2) + '" rx="4" fill="var(--accent)"></rect>');
+          } else {
+            segs.push('<rect class="week-bar" x="' + x + '" y="' + (baseY - 2) + '" width="' + barW + '" height="2" rx="4" fill="#6b5c33"></rect>');
+          }
           parts.push(
             '<g class="week-bar-group" data-week="' + i + '" role="button" tabindex="0" aria-pressed="' + (isSel ? "true" : "false") + '" aria-label="' + esc(aria) + '">' +
               '<rect x="' + (slot * i + 2) + '" y="0" width="' + (slot - 4) + '" height="' + H + '" fill="transparent"></rect>' +
               '<text x="' + cx + '" y="' + (y - 6) + '" text-anchor="middle" font-size="11" font-weight="600" fill="' + (isSel ? "var(--accent)" : "var(--dim)") + '">' + esc(money(w.total)) + "</text>" +
-              '<rect class="week-bar" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(h, 2) + '" rx="4" fill="' + fill + '"></rect>' +
+              segs.join("") +
               '<text x="' + cx + '" y="' + (baseY + 16) + '" text-anchor="middle" font-size="11" fill="' + (isSel ? "var(--text)" : "var(--dim)") + '">Sem ' + (i + 1) + "</text>" +
               '<text x="' + cx + '" y="' + (baseY + 29) + '" text-anchor="middle" font-size="9.5" fill="var(--dim)">' + esc(range) + "</text>" +
             "</g>"
@@ -1268,9 +1452,14 @@
           var p = dd.dateStr.split("-").map(Number);
           var dObj = new Date(p[0], p[1] - 1, p[2]);
           var isToday = dd.dateStr === todayStr();
+          var splitTxt = "";
+          if (dd.earnings > 0) {
+            splitTxt = splitSummaryText({ efectivo: dd.efectivo || 0, transferencia: dd.transferencia || 0, pendiente: dd.pendiente || 0 });
+          }
           return '<li class="week-day-row">' +
-            '<span>' + capitalize(weekdayFmt.format(dObj)) + " " + dd.day + (isToday ? ' <span class="xsmall" style="color:var(--accent);">(hoy)</span>' : "") + "</span>" +
-            '<span class="font-display" style="font-size:1rem;' + (dd.earnings > 0 ? "color:var(--accent);" : "color:var(--dim);") + '">' + esc(money(dd.earnings)) + "</span></li>";
+            '<span style="min-width:0;">' + capitalize(weekdayFmt.format(dObj)) + " " + dd.day + (isToday ? ' <span class="xsmall" style="color:var(--accent);">(hoy)</span>' : "") +
+            (splitTxt ? '<span class="xsmall dim" style="display:block;">' + esc(splitTxt) + "</span>" : "") + "</span>" +
+            '<span class="font-display" style="font-size:1rem;flex-shrink:0;' + (dd.earnings > 0 ? "color:var(--accent);" : "color:var(--dim);") + '">' + esc(money(dd.earnings)) + "</span></li>";
         }).join("");
         box.innerHTML =
           '<div style="border-top:1px solid var(--border);margin-top:0.75rem;padding-top:0.75rem;">' +
@@ -1380,9 +1569,21 @@
         if (typeof a.transferReference === "string" && a.transferReference.trim() !== "") {
           html += '<p class="small dim" style="margin:0;">Folio: ' + esc(a.transferReference.trim()) + '</p>';
         }
+        // Etiquetas: Walk-in, Terminada y método de pago
+        var tags = [];
+        if (a.isWalkin) tags.push('<span class="tag tag-walkin">Walk-in</span>');
+        if (a.completed) tags.push('<span class="tag tag-done">Terminada</span>');
+        if (!a.canceled) {
+          if (a.paymentMethod === "efectivo") tags.push('<span class="tag tag-pay-efectivo">Efectivo</span>');
+          else if (a.paymentMethod === "transferencia") tags.push('<span class="tag tag-pay-transferencia">Transferencia</span>');
+          else tags.push('<span class="tag tag-pay-pendiente">Pendiente</span>');
+        }
+        if (tags.length > 0) {
+          html += '<div class="tags-row">' + tags.join("") + '</div>';
+        }
         if (a.canceled) {
           html += '<span class="badge-canceled">Cancelada</span>';
-        } else {
+        } else if (!a.isWalkin && a.customerPhone) {
           html += '<div style="margin-top:0.5rem;display:flex;flex-wrap:wrap;gap:0.5rem;">' +
             '<a class="pill-btn" href="tel:' + esc(a.customerPhone) + '" aria-label="Llamar a ' + esc(a.customerName) + '">' + ICON_PHONE + esc(a.customerPhone) + '</a>' +
             '<a class="pill-btn" href="https://wa.me/52' + esc(digitsOnly(a.customerPhone, 15)) + '" target="_blank" rel="noreferrer" aria-label="WhatsApp a ' + esc(a.customerName) + '">' + ICON_WA + 'WhatsApp</a>' +
@@ -1393,13 +1594,26 @@
         if (!a.canceled) {
           var actions = document.createElement("div");
           actions.className = "appt-actions";
-          var editBtn = document.createElement("button");
-          editBtn.type = "button";
-          editBtn.className = "text-btn";
-          editBtn.style.color = "var(--accent)";
-          editBtn.setAttribute("aria-label", "Editar cita de " + a.customerName);
-          editBtn.innerHTML = ICON_PENCIL + "Editar";
-          editBtn.addEventListener("click", function () { openEdit(a); });
+          if (!a.completed) {
+            var finishBtn = document.createElement("button");
+            finishBtn.type = "button";
+            finishBtn.className = "text-btn";
+            finishBtn.style.color = "var(--wa)";
+            finishBtn.setAttribute("aria-label", "Terminar corte de " + a.customerName);
+            finishBtn.textContent = "Terminar corte";
+            finishBtn.addEventListener("click", function () { toggleFinishBox(li, a); });
+            actions.appendChild(finishBtn);
+          }
+          if (!a.isWalkin) {
+            var editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "text-btn";
+            editBtn.style.color = "var(--accent)";
+            editBtn.setAttribute("aria-label", "Editar cita de " + a.customerName);
+            editBtn.innerHTML = ICON_PENCIL + "Editar";
+            editBtn.addEventListener("click", function () { openEdit(a); });
+            actions.appendChild(editBtn);
+          }
           var cancelBtn = document.createElement("button");
           cancelBtn.type = "button";
           cancelBtn.className = "text-btn";
@@ -1407,11 +1621,57 @@
           cancelBtn.setAttribute("aria-label", "Cancelar cita de " + a.customerName);
           cancelBtn.innerHTML = ICON_BAN + "Cancelar";
           cancelBtn.addEventListener("click", function () { openCancel(a); });
-          actions.appendChild(editBtn);
           actions.appendChild(cancelBtn);
           li.appendChild(actions);
         }
         return li;
+      }
+
+      function toggleFinishBox(li, a) {
+        var existing = li.querySelector(".finish-box");
+        if (existing) { existing.remove(); return; }
+        // Cerrar otros recuadros abiertos en la misma lista
+        var parent = li.parentElement;
+        if (parent) {
+          var others = parent.querySelectorAll(".finish-box");
+          for (var i = 0; i < others.length; i++) others[i].remove();
+        }
+        var anticipo = (typeof a.transferReference === "string" && a.transferReference.trim() !== "") ? 50 : 0;
+        var resto = (a.price || 0) - anticipo;
+        if (resto < 0) resto = 0;
+        var box = document.createElement("div");
+        box.className = "finish-box";
+        box.innerHTML =
+          '<p style="margin:0;font-weight:600;">¿Cómo pagó el resto?</p>' +
+          '<p class="small dim" style="margin:0.25rem 0 0;">Resto: <strong style="color:var(--text);">' + esc(money(resto)) + '</strong>' +
+          (anticipo > 0 ? ' <span>(anticipo de ' + esc(money(anticipo)) + ' ya entró por transferencia)</span>' : '') + '</p>' +
+          '<p class="error-text hidden" role="alert" style="margin-top:0.5rem;"></p>' +
+          '<div style="display:flex;gap:0.5rem;margin-top:0.75rem;flex-wrap:wrap;">' +
+            '<button type="button" class="btn-accent finish-efectivo" style="flex:1;width:auto;padding:0.625rem;">Efectivo</button>' +
+            '<button type="button" class="btn-outline finish-transferencia" style="flex:1;width:auto;padding:0.625rem;border-color:var(--wa);color:var(--wa);">Transferencia</button>' +
+            '<button type="button" class="btn-outline finish-volver" style="flex:1;width:auto;padding:0.625rem;">Volver</button>' +
+          '</div>';
+        li.appendChild(box);
+        var errEl = box.querySelector("[role='alert']");
+        box.querySelector(".finish-volver").addEventListener("click", function () { box.remove(); });
+        function doFinish(method) {
+          var btns = box.querySelectorAll("button");
+          for (var b = 0; b < btns.length; b++) btns[b].disabled = true;
+          hide(errEl);
+          callRpc("finish_appointment", { p_id: a.id, p_pin: state.pin, p_payment_method: method }).then(function (result) {
+            if (result.kind === "wrong_pin") { onWrongPin(); return; }
+            if (result.kind === "error") {
+              errEl.textContent = result.message;
+              show(errEl);
+              for (var b2 = 0; b2 < btns.length; b2++) btns[b2].disabled = false;
+              return;
+            }
+            notify("Corte terminado.", "ok");
+            loadMonth();
+          });
+        }
+        box.querySelector(".finish-efectivo").addEventListener("click", function () { doFinish("efectivo"); });
+        box.querySelector(".finish-transferencia").addEventListener("click", function () { doFinish("transferencia"); });
       }
 
       /* ============ Editar cita ============ */
@@ -1490,6 +1750,106 @@
           loadMonth();
         });
       });
+
+      /* ============ Agendar manual y walk-in ============ */
+      (function initManualWalkin() {
+        // Hora: intervalos de 15 min de 10:00 a 19:45
+        var timeSel = $("manual-time");
+        if (timeSel) {
+          for (var h = 10; h <= 19; h++) {
+            for (var m = 0; m < 60; m += 15) {
+              var val = String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+              var opt = document.createElement("option");
+              opt.value = val;
+              opt.textContent = formatTime(val);
+              timeSel.appendChild(opt);
+            }
+          }
+        }
+        function resetManualDate() {
+          var dateInput = $("manual-date");
+          if (!dateInput) return;
+          var now = new Date();
+          var today = ymd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+          var maxDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 60);
+          var maxStr = ymd(maxDate.getFullYear(), maxDate.getMonth() + 1, maxDate.getDate());
+          dateInput.min = today;
+          dateInput.max = maxStr;
+          if (!dateInput.value) dateInput.value = today;
+        }
+        resetManualDate();
+        setInterval(resetManualDate, 60000);
+
+        var manualPhone = $("manual-phone");
+        if (manualPhone) manualPhone.addEventListener("input", function () { this.value = digitsOnly(this.value, 10); });
+
+        var manualForm = $("manual-form");
+        if (manualForm) manualForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var err = $("manual-error");
+          var dateVal = $("manual-date").value;
+          var timeVal = $("manual-time").value;
+          var serviceId = $("manual-service").value;
+          var name = $("manual-name").value.trim();
+          var phone = $("manual-phone").value;
+          var eyebrows = $("manual-eyebrows").checked;
+          var payment = $("manual-payment").value;
+          if (!dateVal) { err.textContent = "Elige la fecha."; show(err); return; }
+          if (!timeVal) { err.textContent = "Elige la hora."; show(err); return; }
+          if (!name) { err.textContent = "Escribe el nombre del cliente."; show(err); return; }
+          if (!/^\d{10}$/.test(phone)) { err.textContent = "El celular debe tener 10 dígitos."; show(err); return; }
+          if (payment !== "efectivo" && payment !== "transferencia") { err.textContent = "Elige el método de pago."; show(err); return; }
+          hide(err);
+          var btn = $("manual-btn");
+          btn.disabled = true; btn.textContent = "Agendando…";
+          callRpc("create_manual_appointment", {
+            p_pin: state.pin,
+            p_service_id: serviceId,
+            p_date: dateVal,
+            p_start_time: timeVal + ":00",
+            p_customer_name: name,
+            p_customer_phone: phone,
+            p_includes_eyebrows: eyebrows,
+            p_payment_method: payment
+          }).then(function (result) {
+            btn.disabled = false; btn.textContent = "Agendar cita";
+            if (result.kind === "wrong_pin") { onWrongPin(); return; }
+            if (result.kind === "error") { err.textContent = result.message; show(err); return; }
+            $("manual-name").value = "";
+            $("manual-phone").value = "";
+            $("manual-eyebrows").checked = false;
+            notify("Cita agendada.", "ok");
+            loadMonth();
+          });
+        });
+
+        var walkinForm = $("walkin-form");
+        if (walkinForm) walkinForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var err = $("walkin-error");
+          var name = $("walkin-name").value.trim();
+          var serviceId = $("walkin-service").value;
+          var payment = $("walkin-payment").value;
+          if (!name) { err.textContent = "Escribe el nombre del cliente."; show(err); return; }
+          if (payment !== "efectivo" && payment !== "transferencia") { err.textContent = "Elige el método de pago."; show(err); return; }
+          hide(err);
+          var btn = $("walkin-btn");
+          btn.disabled = true; btn.textContent = "Registrando…";
+          callRpc("create_walkin", {
+            p_pin: state.pin,
+            p_customer_name: name,
+            p_service_id: serviceId,
+            p_payment_method: payment
+          }).then(function (result) {
+            btn.disabled = false; btn.textContent = "Registrar walk-in";
+            if (result.kind === "wrong_pin") { onWrongPin(); return; }
+            if (result.kind === "error") { err.textContent = result.message; show(err); return; }
+            $("walkin-name").value = "";
+            notify("Walk-in registrado.", "ok");
+            loadMonth();
+          });
+        });
+      })();
 
       /* ============ Tarjeta de cliente fiel ============ */
       function pickString(obj, keys) {
