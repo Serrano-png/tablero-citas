@@ -420,6 +420,7 @@
             <p id="today-error" class="error-text hidden" style="margin:0.75rem 0 0;">No se pudieron cargar las citas de hoy.</p>
             <p id="today-empty" class="small dim hidden" style="margin:0.75rem 0 0;">Hoy no hay citas agendadas.</p>
             <ul id="today-list" class="divider-list hidden" style="margin-top:0.25rem;"></ul>
+            <button type="button" id="today-toggle" class="btn-outline hidden" style="margin-top:0.75rem;padding:0.5rem 1rem;">Mostrar citas</button>
           </div>
         </section>
 
@@ -788,6 +789,7 @@
         prices: {},           // serviceId -> {name, price, isAddon}
         appointments: [],
         today: [],            // citas de hoy (siempre del mes en curso)
+        todayExpanded: false, // citas de hoy desplegadas (si no, solo 3)
         selectedWeek: null,   // semana elegida en la gráfica
         editingId: null,
         cancelingId: null,
@@ -1273,6 +1275,7 @@
         hide($("today-error"));
         hide($("today-empty"));
         hide($("today-list"));
+        hide($("today-toggle"));
         callRpc("get_owner_dashboard_appointments", {
           p_year: now.getFullYear(), p_month: now.getMonth() + 1, p_pin: state.pin
         }).then(function (result) {
@@ -1288,21 +1291,38 @@
 
       function renderToday(monthAppts) {
         var t = todayStr();
-        var list = monthAppts.filter(function (a) { return a.date === t; });
+        // De la más reciente a la más antigua: la hora más tarde va arriba.
+        var list = monthAppts.filter(function (a) { return a.date === t; })
+          .sort(function (a, b) { return b.time.localeCompare(a.time); });
         state.today = list;
         hide($("today-loading"));
         hide($("today-error"));
         var ul = $("today-list");
+        var toggle = $("today-toggle");
         ul.innerHTML = "";
         if (list.length === 0) {
           hide(ul);
+          hide(toggle);
           show($("today-empty"));
           return;
         }
         hide($("today-empty"));
-        list.forEach(function (a) { ul.appendChild(apptRow(a)); });
+        // Por defecto solo se ven las 3 primeras; el botón despliega el resto.
+        var visible = state.todayExpanded ? list : list.slice(0, 3);
+        visible.forEach(function (a) { ul.appendChild(apptRow(a)); });
         show(ul);
+        if (list.length > 3) {
+          toggle.textContent = state.todayExpanded ? "Mostrar menos" : "Mostrar citas";
+          show(toggle);
+        } else {
+          hide(toggle);
+        }
       }
+
+      $("today-toggle").addEventListener("click", function () {
+        state.todayExpanded = !state.todayExpanded;
+        renderToday(state.today);
+      });
 
       /* ============ Gráfica de ganancias por semana ============
          Barras SVG hechas a mano: una por semana del mes en pantalla
