@@ -1291,9 +1291,10 @@
 
       function renderToday(monthAppts) {
         var t = todayStr();
-        // De la más reciente a la más antigua: la hora más tarde va arriba.
+        // En orden cronológico de la jornada: la hora más temprana
+        // arriba (la de las 10:00 primero) y la última del día abajo.
         var list = monthAppts.filter(function (a) { return a.date === t; })
-          .sort(function (a, b) { return b.time.localeCompare(a.time); });
+          .sort(function (a, b) { return a.time.localeCompare(b.time); });
         state.today = list;
         hide($("today-loading"));
         hide($("today-error"));
