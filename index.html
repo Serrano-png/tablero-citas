@@ -1291,10 +1291,22 @@
 
       function renderToday(monthAppts) {
         var t = todayStr();
-        // En orden cronológico de la jornada: la hora más temprana
-        // arriba (la de las 10:00 primero) y la última del día abajo.
-        var list = monthAppts.filter(function (a) { return a.date === t; })
+        // Primero las próximas: las que aún no empiezan, de la más
+        // cercana a la más lejana. Después las que ya pasaron, en
+        // orden de hora. Ej.: si es la 1 p. m. y hay citas a las
+        // 2 p. m. y a las 4 p. m., arriba va la de las 2 y luego la de las 4.
+        var now = new Date();
+        var nowMinutes = now.getHours() * 60 + now.getMinutes();
+        function timeMinutes(a) {
+          var p = String(a.time || "").split(":").map(Number);
+          return (p[0] || 0) * 60 + (p[1] || 0);
+        }
+        var todays = monthAppts.filter(function (a) { return a.date === t; });
+        var upcoming = todays.filter(function (a) { return timeMinutes(a) >= nowMinutes; })
           .sort(function (a, b) { return a.time.localeCompare(b.time); });
+        var past = todays.filter(function (a) { return timeMinutes(a) < nowMinutes; })
+          .sort(function (a, b) { return a.time.localeCompare(b.time); });
+        var list = upcoming.concat(past);
         state.today = list;
         hide($("today-loading"));
         hide($("today-error"));
