@@ -1,0 +1,11 @@
+{
+  "name": "Tablero de citas — AS Barbershop",
+  "short_name": "Tablero AS",
+  "display": "standalone",
+  "background_color": "#0d0b08",
+  "theme_color": "#0d0b08",
+  "start_url": "./index.html",
+  "icons": [
+    { "src": "./apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
