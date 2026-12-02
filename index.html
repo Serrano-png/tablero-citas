@@ -1139,12 +1139,13 @@
          Barras SVG hechas a mano: una por semana del mes en pantalla
          (semanas de lunes a sábado: el domingo la barbería está
          cerrada y ese día no aparece en la gráfica ni en el detalle).
-         El mes se muestra en 4 semanas: si el calendario lo parte en
-         una quinta semana, esos días se suman a la cuarta para que
-         ninguna ganancia se quede fuera. Al tocar una barra, abajo se
-         desglosa esa semana día por día: día de la semana, fecha y
-         cuánto se ganó ese día. Solo suman las citas no canceladas,
-         igual que el total de ganancias del mes. */
+         Cada semana natural del mes tiene su barra (4 o 5 según cómo
+         caiga el calendario); como cada día del mes cae en una sola
+         semana, la suma de las barras cuadra con las ganancias del
+         mes. Al tocar una barra, abajo se desglosa esa semana día por
+         día: día de la semana, fecha y cuánto se ganó ese día. Solo
+         suman las citas no canceladas, igual que el total de
+         ganancias del mes. */
       function monthWeeks(year, month) {
         var first = new Date(year, month - 1, 1);
         var daysInMonth = new Date(year, month, 0).getDate();
@@ -1159,14 +1160,6 @@
             if (new Date(year, month - 1, d).getDay() !== 0) days.push(d);
           }
           if (days.length > 0) weeks.push({ days: days });
-        }
-        // Máximo 4 semanas: los días de la quinta (o sexta) semana
-        // parcial se juntan en la cuarta, en orden.
-        if (weeks.length > 4) {
-          var extra = weeks.splice(4);
-          extra.forEach(function (w) {
-            weeks[3].days = weeks[3].days.concat(w.days);
-          });
         }
         return weeks;
       }
