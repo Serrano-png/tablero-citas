@@ -28,7 +28,7 @@ self.addEventListener('fetch', (event) => {
   if (isPage) {
     // Página: primero la red, si falla la copia guardada.
     event.respondWith(
-      fetch(event.request).then((response) => {
+      fetch(event.request, { cache: 'no-cache' }).then((response) => {
         const copy = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         return response;

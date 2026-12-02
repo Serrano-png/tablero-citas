@@ -187,12 +187,17 @@
       }
       .pin-input:focus { border-color: var(--accent); }
 
-      /* Mes */
+      /* Mes: apartado propio en su tarjeta, separado del borde superior.
+         El margen superior tiene un mínimo fijo (3rem) para que las flechas
+         y el nombre del mes nunca queden debajo de la barra de estado del
+         teléfono (hora, batería), aunque el área segura reporte 0. */
       .month-bar {
-        display: flex; align-items: center; justify-content: space-between;
-        /* Deja espacio para la barra de estado del teléfono (hora, batería):
-           sin esto, las flechas quedan debajo de ella y no se pueden tocar. */
-        padding-top: calc(1rem + env(safe-area-inset-top, 0px));
+        display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.625rem 0.75rem;
+        margin-top: max(3rem, calc(0.75rem + env(safe-area-inset-top, 0px)));
       }
       .month-bar .icon-btn {
         width: 2.75rem; height: 2.75rem; min-height: 2.75rem;
