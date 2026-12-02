@@ -241,6 +241,29 @@
         margin: 0;
       }
 
+      /* Tarjetas resumen de citas: se tocan y abren su lista en un
+         recuadro aparte, para no alargar la página con todas las citas. */
+      .list-card {
+        display: flex; align-items: center; gap: 0.75rem;
+        width: 100%; text-align: left;
+        border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--surface); color: var(--text);
+        padding: 1rem; margin-top: 0.5rem;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .list-card .count {
+        font-family: var(--font-display);
+        font-size: 1.5rem; font-weight: 600; color: var(--accent);
+      }
+      .stat-btn {
+        border: none; background: none; color: inherit;
+        padding: 0.25rem 0.5rem; min-height: 2.75rem;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .list-panel { height: 92dvh; display: flex; flex-direction: column; overflow: hidden; }
+      .list-scroll { flex: 1; overflow-y: auto; margin-top: 0.25rem; padding-bottom: 0.5rem; }
+      @media (min-width: 640px) { .list-panel { height: 85dvh; } }
+
       /* Precios */
       .price-input {
         width: 5rem; text-align: right;
@@ -394,14 +417,14 @@
               <p class="dim" style="margin:0;font-size:0.875rem;letter-spacing:0.04em;text-transform:uppercase;">Ganancias del mes</p>
               <p id="earnings" class="font-display" style="margin:0.25rem 0 0;font-size:3rem;font-weight:700;color:var(--accent);"></p>
               <div style="margin-top:1rem;display:flex;justify-content:center;gap:2rem;">
-                <div>
-                  <p id="completed-count" class="stat-num" style="margin:0;"></p>
-                  <p class="dim xsmall" style="margin:0;">Citas realizadas</p>
-                </div>
-                <div>
-                  <p id="canceled-count" class="stat-num" style="margin:0;"></p>
-                  <p class="dim xsmall" style="margin:0;">Canceladas</p>
-                </div>
+                <button type="button" class="stat-btn" id="stat-completed" aria-haspopup="dialog" aria-label="Ver citas realizadas">
+                  <span id="completed-count" class="stat-num" style="display:block;"></span>
+                  <span class="dim xsmall" style="display:block;">Citas realizadas</span>
+                </button>
+                <button type="button" class="stat-btn" id="stat-canceled" aria-haspopup="dialog" aria-label="Ver citas canceladas">
+                  <span id="canceled-count" class="stat-num" style="display:block;"></span>
+                  <span class="dim xsmall" style="display:block;">Canceladas</span>
+                </button>
               </div>
             </div>
           </section>
@@ -424,24 +447,25 @@
             </div>
           </section>
 
-          <!-- Citas realizadas -->
-          <section aria-label="Citas realizadas del mes" class="section">
-            <h2 class="section-title" id="completed-title">Citas realizadas</h2>
-            <div id="completed-empty" class="card hidden" style="margin-top:0.5rem;padding:2.5rem 1rem;text-align:center;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:2rem;height:2rem;color:var(--dim);" aria-hidden="true"><path d="M2 2v4"/><path d="M2 8h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-2"/><path d="M4 2v4"/><path d="M10 2v4"/><path d="M10 22v-6"/><path d="m14 14-4 4"/><path d="m10 14 4 4"/></svg>
-              <p class="small dim" style="margin:0.75rem 0 0;">No hay citas realizadas en este mes.</p>
-            </div>
-            <div id="completed-groups"></div>
-          </section>
-
-          <!-- Citas canceladas -->
-          <section aria-label="Citas canceladas del mes" class="section">
-            <h2 class="section-title" id="canceled-title">Citas canceladas</h2>
-            <div id="canceled-empty" class="card hidden" style="margin-top:0.5rem;padding:2.5rem 1rem;text-align:center;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:2rem;height:2rem;color:var(--dim);" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>
-              <p class="small dim" style="margin:0.75rem 0 0;">No hay citas canceladas en este mes.</p>
-            </div>
-            <div id="canceled-groups"></div>
+          <!-- Citas: cada tarjeta abre su lista en un recuadro aparte -->
+          <section aria-label="Citas del mes" class="section">
+            <h2 class="section-title">Citas del mes</h2>
+            <button type="button" id="open-completed" class="list-card" aria-haspopup="dialog">
+              <span style="flex:1;min-width:0;">
+                <span class="font-display" style="display:block;font-size:1.125rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;">Citas realizadas</span>
+                <span class="small dim" style="display:block;">Toca para ver la lista y buscar un cliente</span>
+              </span>
+              <span id="completed-card-count" class="count">0</span>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--dim);" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <button type="button" id="open-canceled" class="list-card" aria-haspopup="dialog">
+              <span style="flex:1;min-width:0;">
+                <span class="font-display" style="display:block;font-size:1.125rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;">Citas canceladas</span>
+                <span class="small dim" style="display:block;">Toca para ver la lista y buscar un cliente</span>
+              </span>
+              <span id="canceled-card-count" class="count">0</span>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--dim);" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
           </section>
         </div>
 
@@ -491,6 +515,25 @@
           <div id="loyalty-card" class="card hidden" style="margin-top:1rem;padding:1rem;"></div>
         </section>
       </main>
+    </div>
+
+    <!-- ================= Modal: lista de citas (realizadas o canceladas) ================= -->
+    <div id="list-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Lista de citas">
+      <div class="modal-panel list-panel">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <h2 id="list-title" class="font-display" style="margin:0;font-size:1.25rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;">Citas</h2>
+          <button type="button" id="list-close" class="icon-btn-sm" aria-label="Cerrar lista">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div style="margin-top:0.75rem;">
+          <label class="field-label" for="list-search">Buscar cliente</label>
+          <input id="list-search" class="input" type="search" autocomplete="off" placeholder="Nombre o celular" aria-label="Buscar cliente por nombre o celular" />
+        </div>
+        <p id="list-empty" class="small dim hidden" style="padding:2.5rem 0;text-align:center;margin:0;"></p>
+        <p id="list-noresults" class="small dim hidden" style="padding:2.5rem 0;text-align:center;margin:0;">Ninguna cita coincide con tu búsqueda.</p>
+        <div id="list-groups" class="list-scroll"></div>
+      </div>
     </div>
 
     <!-- ================= Modal: editar cita ================= -->
@@ -598,6 +641,8 @@
         appointments: [],
         editingId: null,
         cancelingId: null,
+        listView: null,       // "completed" | "canceled" | null (lista abierta)
+        listQuery: "",
         card: null,           // tarjeta de lealtad abierta
         cardBusy: false
       };
@@ -980,17 +1025,14 @@
       function renderAppointments(appts) {
         var completed = appts.filter(function (a) { return !a.canceled; });
         var canceled = appts.filter(function (a) { return a.canceled; });
-        $("completed-title").textContent = "Citas realizadas (" + completed.length + ")";
-        $("canceled-title").textContent = "Citas canceladas (" + canceled.length + ")";
-        renderApptGroups(completed, $("completed-groups"), $("completed-empty"));
-        renderApptGroups(canceled, $("canceled-groups"), $("canceled-empty"));
+        $("completed-card-count").textContent = completed.length;
+        $("canceled-card-count").textContent = canceled.length;
+        // Si una lista está abierta, se refresca con los datos nuevos
+        if (state.listView) renderList();
       }
 
-      function renderApptGroups(appts, groupsBox, emptyEl) {
+      function renderApptGroups(appts, groupsBox) {
         groupsBox.innerHTML = "";
-        if (appts.length === 0) { show(emptyEl); return; }
-        hide(emptyEl);
-
         var groups = [];
         appts.forEach(function (a) {
           var last = groups[groups.length - 1];
@@ -1013,6 +1055,63 @@
           groupsBox.appendChild(wrap);
         });
       }
+
+      /* ============ Lista de citas en recuadro aparte ============
+         Las listas ya no se pintan en la página principal: cada tarjeta
+         (y cada número del resumen de ganancias) abre este recuadro con
+         SOLO la lista elegida, con buscador por nombre o celular para
+         encontrar a un cliente sin bajar por toda la lista del mes. */
+      function openList(kind) {
+        state.listView = kind;
+        state.listQuery = "";
+        $("list-search").value = "";
+        $("list-title").textContent = kind === "canceled" ? "Citas canceladas" : "Citas realizadas";
+        renderList();
+        show($("list-modal"));
+      }
+      function closeList() {
+        hide($("list-modal"));
+        state.listView = null;
+      }
+      function renderList() {
+        if (!state.listView) return;
+        var wantCanceled = state.listView === "canceled";
+        var all = state.appointments.filter(function (a) { return a.canceled === wantCanceled; });
+        var q = state.listQuery.trim().toLowerCase();
+        var qDigits = q.replace(/\D/g, "");
+        var filtered = q === "" ? all : all.filter(function (a) {
+          if (String(a.customerName || "").toLowerCase().indexOf(q) !== -1) return true;
+          return qDigits !== "" && digitsOnly(a.customerPhone, 15).indexOf(qDigits) !== -1;
+        });
+        var groupsBox = $("list-groups");
+        if (all.length === 0) {
+          groupsBox.innerHTML = "";
+          $("list-empty").textContent = wantCanceled
+            ? "No hay citas canceladas en este mes."
+            : "No hay citas realizadas en este mes.";
+          show($("list-empty"));
+          hide($("list-noresults"));
+          return;
+        }
+        hide($("list-empty"));
+        if (filtered.length === 0) {
+          groupsBox.innerHTML = "";
+          show($("list-noresults"));
+          return;
+        }
+        hide($("list-noresults"));
+        renderApptGroups(filtered, groupsBox);
+      }
+      $("open-completed").addEventListener("click", function () { openList("completed"); });
+      $("open-canceled").addEventListener("click", function () { openList("canceled"); });
+      $("stat-completed").addEventListener("click", function () { openList("completed"); });
+      $("stat-canceled").addEventListener("click", function () { openList("canceled"); });
+      $("list-close").addEventListener("click", closeList);
+      $("list-modal").addEventListener("click", function (e) { if (e.target === this) closeList(); });
+      $("list-search").addEventListener("input", function () {
+        state.listQuery = this.value;
+        renderList();
+      });
 
       function apptRow(a) {
         var li = document.createElement("li");
