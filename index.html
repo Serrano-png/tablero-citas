@@ -188,7 +188,18 @@
       .pin-input:focus { border-color: var(--accent); }
 
       /* Mes */
-      .month-bar { display: flex; align-items: center; justify-content: space-between; padding-top: 1rem; }
+      .month-bar {
+        display: flex; align-items: center; justify-content: space-between;
+        /* Deja espacio para la barra de estado del teléfono (hora, batería):
+           sin esto, las flechas quedan debajo de ella y no se pueden tocar. */
+        padding-top: calc(1rem + env(safe-area-inset-top, 0px));
+      }
+      .month-bar .icon-btn {
+        width: 2.75rem; height: 2.75rem; min-height: 2.75rem;
+        flex-shrink: 0; position: relative; z-index: 2;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
       .toolbar { margin-top: 0.75rem; display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 
       .notice {
@@ -329,13 +340,24 @@
           <button type="button" id="month-prev" class="icon-btn" aria-label="Mes anterior">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
-          <div style="text-align:center;">
-            <p id="month-label" class="font-display" style="margin:0;font-size:1.25rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;"></p>
+          <div style="text-align:center;flex:1;min-width:0;">
+            <button type="button" id="month-label" class="font-display" aria-haspopup="true" aria-expanded="false" aria-label="Elegir mes y año" style="border:none;background:none;color:var(--text);margin:0;padding:0.25rem 0.5rem;font-size:1.25rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;min-height:2.75rem;"></button>
             <button type="button" id="month-today" class="hidden" style="border:none;background:none;color:var(--accent);font-size:0.75rem;text-decoration:underline;min-height:2rem;">Volver al mes actual</button>
           </div>
           <button type="button" id="month-next" class="icon-btn" aria-label="Mes siguiente">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
           </button>
+        </div>
+
+        <div id="month-picker" class="card hidden" style="margin-top:0.75rem;padding:0.75rem;">
+          <div style="display:flex;gap:0.5rem;">
+            <select id="picker-month" class="input" style="margin-top:0;flex:1;" aria-label="Mes"></select>
+            <select id="picker-year" class="input" style="margin-top:0;width:6.5rem;" aria-label="Año"></select>
+          </div>
+          <div style="display:flex;gap:0.5rem;margin-top:0.75rem;">
+            <button type="button" id="picker-cancel" class="btn-outline" style="flex:1;padding:0.5rem;">Cancelar</button>
+            <button type="button" id="picker-go" class="btn-accent" style="flex:1;padding:0.5rem;">Ir al mes</button>
+          </div>
         </div>
 
         <div class="toolbar">
@@ -725,6 +747,56 @@
       });
       $("refresh-btn").addEventListener("click", loadMonth);
       $("month-retry").addEventListener("click", loadMonth);
+
+      /* Selector directo de mes y año (al tocar el nombre del mes) */
+      (function initMonthPicker() {
+        var monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+          "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+        var mSel = $("picker-month"), ySel = $("picker-year");
+        monthNames.forEach(function (name, i) {
+          var opt = document.createElement("option");
+          opt.value = String(i + 1);
+          opt.textContent = name;
+          mSel.appendChild(opt);
+        });
+        var thisYear = new Date().getFullYear();
+        for (var y = thisYear - 3; y <= thisYear + 2; y++) {
+          var yOpt = document.createElement("option");
+          yOpt.value = String(y);
+          yOpt.textContent = String(y);
+          ySel.appendChild(yOpt);
+        }
+        function closePicker() {
+          hide($("month-picker"));
+          $("month-label").setAttribute("aria-expanded", "false");
+        }
+        $("month-label").addEventListener("click", function () {
+          var picker = $("month-picker");
+          if (!picker.classList.contains("hidden")) { closePicker(); return; }
+          mSel.value = String(state.month);
+          // El año en curso siempre debe ser seleccionable
+          var found = false;
+          for (var i = 0; i < ySel.options.length; i++) {
+            if (Number(ySel.options[i].value) === state.year) { found = true; break; }
+          }
+          if (!found) {
+            var extra = document.createElement("option");
+            extra.value = String(state.year);
+            extra.textContent = String(state.year);
+            ySel.appendChild(extra);
+          }
+          ySel.value = String(state.year);
+          show(picker);
+          $("month-label").setAttribute("aria-expanded", "true");
+        });
+        $("picker-cancel").addEventListener("click", closePicker);
+        $("picker-go").addEventListener("click", function () {
+          state.month = Number(mSel.value) || state.month;
+          state.year = Number(ySel.value) || state.year;
+          closePicker();
+          loadMonth();
+        });
+      })();
 
       function serviceInfo(id) {
         return state.prices[id] || { name: id, price: 0 };
