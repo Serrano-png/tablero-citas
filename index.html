@@ -1274,5 +1274,13 @@
         }
       })();
     </script>
+    <script>
+      // Registra el service worker para que la app instalada se actualice sola al cerrar y abrir.
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js', { scope: './' });
+        });
+      }
+    </script>
   </body>
 </html>
