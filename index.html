@@ -2,7 +2,7 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#14110b" />
     <!-- Para agregarla a la pantalla de inicio y que se abra como app -->
@@ -38,7 +38,7 @@
         --font-body: "Inter", system-ui, -apple-system, sans-serif;
       }
       * { box-sizing: border-box; }
-      html { -webkit-text-size-adjust: 100%; }
+      html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
       body {
         margin: 0;
         background: var(--bg);
@@ -46,6 +46,8 @@
         font-family: var(--font-body);
         font-size: 16px;
         line-height: 1.45;
+        touch-action: manipulation;
+        overscroll-behavior-y: none;
       }
       button, [role="button"], select, summary,
       input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
@@ -537,6 +539,30 @@
 
     <script>
       "use strict";
+      /* Sin zoom, como una app normal: se bloquea el pellizco (pinch),
+         el gesto de zoom de iOS y el doble toque para acercar. */
+      document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener("gesturechange", function (e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener("gestureend", function (e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener("touchmove", function (e) {
+        if (e.touches && e.touches.length > 1) e.preventDefault();
+      }, { passive: false });
+      document.addEventListener("touchstart", function (e) {
+        if (e.touches && e.touches.length > 1) e.preventDefault();
+      }, { passive: false });
+      var lastTouchEnd = 0;
+      document.addEventListener("touchend", function (e) {
+        var t = e.target;
+        var interactive = t && t.closest && t.closest("button, a, input, select, textarea, [role='button']");
+        if (interactive) { lastTouchEnd = 0; return; }
+        var now = Date.now();
+        if (now - lastTouchEnd <= 300) e.preventDefault();
+        lastTouchEnd = now;
+      }, { passive: false });
+      document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
+      document.addEventListener("wheel", function (e) {
+        if (e.ctrlKey) e.preventDefault();
+      }, { passive: false });
       /* ============ Configuración ============
          La página llama directo a Supabase con la clave anon pública
          (la misma que ya usa la página de la barbería) y SOLO a las
