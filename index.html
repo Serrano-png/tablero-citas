@@ -1110,6 +1110,17 @@
         return txt;
       }
 
+      /* Desglose con color por método (dorado = efectivo, verde =
+         transferencia), para que se lea claro en el detalle de la semana. */
+      function splitSummaryHtml(s) {
+        var parts = [
+          '<span style="color:var(--accent);">Efectivo ' + esc(money(s.efectivo)) + "</span>",
+          '<span style="color:var(--wa);">Transferencia ' + esc(money(s.transferencia)) + "</span>"
+        ];
+        if (s.pendiente > 0) parts.push('<span style="color:var(--dim);">Pendiente ' + esc(money(s.pendiente)) + "</span>");
+        return parts.join(' <span style="color:var(--dim);">·</span> ');
+      }
+
       function monthSplit(appts) {
         var total = { efectivo: 0, transferencia: 0, pendiente: 0, total: 0 };
         (appts || []).forEach(function (a) {
@@ -1452,13 +1463,13 @@
           var p = dd.dateStr.split("-").map(Number);
           var dObj = new Date(p[0], p[1] - 1, p[2]);
           var isToday = dd.dateStr === todayStr();
-          var splitTxt = "";
+          var splitHtml = "";
           if (dd.earnings > 0) {
-            splitTxt = splitSummaryText({ efectivo: dd.efectivo || 0, transferencia: dd.transferencia || 0, pendiente: dd.pendiente || 0 });
+            splitHtml = splitSummaryHtml({ efectivo: dd.efectivo || 0, transferencia: dd.transferencia || 0, pendiente: dd.pendiente || 0 });
           }
           return '<li class="week-day-row">' +
             '<span style="min-width:0;">' + capitalize(weekdayFmt.format(dObj)) + " " + dd.day + (isToday ? ' <span class="xsmall" style="color:var(--accent);">(hoy)</span>' : "") +
-            (splitTxt ? '<span class="xsmall dim" style="display:block;">' + esc(splitTxt) + "</span>" : "") + "</span>" +
+            (splitHtml ? '<span class="small" style="display:block;margin-top:0.125rem;font-weight:500;">' + splitHtml + "</span>" : "") + "</span>" +
             '<span class="font-display" style="font-size:1rem;flex-shrink:0;' + (dd.earnings > 0 ? "color:var(--accent);" : "color:var(--dim);") + '">' + esc(money(dd.earnings)) + "</span></li>";
         }).join("");
         box.innerHTML =
@@ -1467,6 +1478,7 @@
               '<p class="subhead">Semana ' + (idx + 1) + " · " + esc(weekRangeLabel(year, month, week)) + "</p>" +
               '<span class="font-display" style="font-size:1.125rem;font-weight:600;color:var(--accent);">' + esc(money(week.total)) + "</span>" +
             "</div>" +
+            (week.total > 0 ? '<p class="small" style="margin:0.375rem 0 0;font-weight:500;">' + splitSummaryHtml(week) + "</p>" : "") +
             '<ul class="divider-list" style="margin-top:0.25rem;">' + rows + "</ul>" +
           "</div>";
       }
