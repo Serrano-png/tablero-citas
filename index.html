@@ -189,17 +189,21 @@
       }
       .pin-input:focus { border-color: var(--accent); }
 
-      /* Mes: apartado propio en su tarjeta, separado del borde superior.
-         El margen superior tiene un mínimo fijo (3rem) para que las flechas
-         y el nombre del mes nunca queden debajo de la barra de estado del
-         teléfono (hora, batería), aunque el área segura reporte 0. */
+      /* Citas de hoy: lo primero que se ve al abrir el tablero.
+         Lleva el margen superior grande (mínimo 3rem) para que nunca
+         quede debajo de la barra de estado del teléfono (hora, batería),
+         aunque el área segura reporte 0. */
+      .today-top {
+        margin-top: max(3rem, calc(0.75rem + env(safe-area-inset-top, 0px)));
+      }
+      /* Mes: apartado propio en su tarjeta, debajo de las citas de hoy. */
       .month-bar {
         display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: var(--radius);
         padding: 0.625rem 0.75rem;
-        margin-top: max(3rem, calc(0.75rem + env(safe-area-inset-top, 0px)));
+        margin-top: 1.5rem;
       }
       .month-bar .icon-btn {
         width: 2.75rem; height: 2.75rem; min-height: 2.75rem;
@@ -263,6 +267,16 @@
       .list-panel { height: 92dvh; display: flex; flex-direction: column; overflow: hidden; }
       .list-scroll { flex: 1; overflow-y: auto; margin-top: 0.25rem; padding-bottom: 0.5rem; }
       @media (min-width: 640px) { .list-panel { height: 85dvh; } }
+
+      /* Gráfica de ganancias por semana */
+      .week-chart-svg { display: block; width: 100%; height: auto; }
+      .week-bar-group { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      .week-bar-group:focus { outline: none; }
+      .week-bar-group:focus .week-bar { stroke: var(--text); stroke-width: 1.5; }
+      .week-day-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+        padding: 0.625rem 0;
+      }
 
       /* Precios */
       .price-input {
@@ -366,6 +380,20 @@
     <!-- ================= Tablero ================= -->
     <div id="dashboard" class="hidden">
       <main class="wrap">
+        <!-- Citas de hoy: lo primero que se ve al abrir el tablero -->
+        <section aria-label="Citas de hoy" class="today-top">
+          <div class="card" style="padding:1rem;">
+            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:0.5rem;">
+              <h2 class="section-title">Citas de hoy</h2>
+              <span id="today-date" class="small dim" style="text-align:right;"></span>
+            </div>
+            <p id="today-loading" class="small dim" style="margin:0.75rem 0 0;">Cargando las citas de hoy…</p>
+            <p id="today-error" class="error-text hidden" style="margin:0.75rem 0 0;">No se pudieron cargar las citas de hoy.</p>
+            <p id="today-empty" class="small dim hidden" style="margin:0.75rem 0 0;">Hoy no hay citas agendadas.</p>
+            <ul id="today-list" class="divider-list hidden" style="margin-top:0.25rem;"></ul>
+          </div>
+        </section>
+
         <div class="month-bar">
           <button type="button" id="month-prev" class="icon-btn" aria-label="Mes anterior">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
@@ -426,6 +454,16 @@
                   <span class="dim xsmall" style="display:block;">Canceladas</span>
                 </button>
               </div>
+            </div>
+          </section>
+
+          <!-- Ganancias por semana -->
+          <section aria-label="Ganancias por semana" class="section">
+            <h2 class="section-title">Ganancias por semana</h2>
+            <div class="card" style="margin-top:0.5rem;padding:1rem;">
+              <div id="week-chart"></div>
+              <p class="xsmall dim" style="margin:0.5rem 0 0;">Toca una semana para ver cuánto se ganó cada día.</p>
+              <div id="week-detail"></div>
             </div>
           </section>
 
@@ -639,6 +677,8 @@
         year: 0, month: 0,
         prices: {},           // serviceId -> {name, price, isAddon}
         appointments: [],
+        today: [],            // citas de hoy (siempre del mes en curso)
+        selectedWeek: null,   // semana elegida en la gráfica
         editingId: null,
         cancelingId: null,
         listView: null,       // "completed" | "canceled" | null (lista abierta)
@@ -672,6 +712,15 @@
       function money(n) { return moneyFmt.format(n); }
       var monthFmt = new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric" });
       var dayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" });
+      var weekdayFmt = new Intl.DateTimeFormat("es-MX", { weekday: "long" });
+      var monthShortFmt = new Intl.DateTimeFormat("es-MX", { month: "short" });
+      function ymd(y, m, d) {
+        return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      }
+      function todayStr() {
+        var n = new Date();
+        return ymd(n.getFullYear(), n.getMonth() + 1, n.getDate());
+      }
       function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
       function formatDay(dateStr) {
         var p = String(dateStr).split("-").map(Number);
@@ -808,6 +857,7 @@
           }
           renderMonth(Array.isArray(result.data) ? result.data : []);
           show(content);
+          refreshToday();
         });
       }
 
@@ -821,6 +871,7 @@
         var d = new Date(state.year, state.month - 1 + delta, 1);
         state.year = d.getFullYear();
         state.month = d.getMonth() + 1;
+        state.selectedWeek = null;
         loadMonth();
       }
       $("month-prev").addEventListener("click", function () { moveMonth(-1); });
@@ -829,6 +880,7 @@
         var now = new Date();
         state.year = now.getFullYear();
         state.month = now.getMonth() + 1;
+        state.selectedWeek = null;
         loadMonth();
       });
       $("refresh-btn").addEventListener("click", loadMonth);
@@ -879,6 +931,7 @@
         $("picker-go").addEventListener("click", function () {
           state.month = Number(mSel.value) || state.month;
           state.year = Number(ySel.value) || state.year;
+          state.selectedWeek = null;
           closePicker();
           loadMonth();
         });
@@ -893,8 +946,8 @@
         return base + extra;
       }
 
-      function renderMonth(rows) {
-        var appts = rows.map(function (row) {
+      function normalizeAppts(rows) {
+        return rows.map(function (row) {
           return {
             id: row.id,
             date: row.appointment_date,
@@ -911,6 +964,10 @@
         }).sort(function (a, b) {
           return a.date === b.date ? a.time.localeCompare(b.time) : a.date.localeCompare(b.date);
         });
+      }
+
+      function renderMonth(rows) {
+        var appts = normalizeAppts(rows);
         state.appointments = appts;
 
         var earnings = 0, completed = 0, canceled = 0, eyebrows = 0;
@@ -953,6 +1010,7 @@
 
         renderPrices();
         renderAppointments(appts);
+        renderWeekChart(appts);
       }
 
       /* ============ Precios ============ */
@@ -1029,6 +1087,189 @@
         $("canceled-card-count").textContent = canceled.length;
         // Si una lista está abierta, se refresca con los datos nuevos
         if (state.listView) renderList();
+      }
+
+      /* ============ Citas de hoy ============
+         Siempre muestran el día en curso, aunque el tablero esté viendo
+         otro mes: si el mes en pantalla no es el actual, se pide el mes
+         actual aparte con la misma función del tablero. */
+      function refreshToday() {
+        var now = new Date();
+        $("today-date").textContent = capitalize(dayFmt.format(now));
+        if (state.year === now.getFullYear() && state.month === now.getMonth() + 1) {
+          renderToday(state.appointments);
+          return;
+        }
+        show($("today-loading"));
+        hide($("today-error"));
+        hide($("today-empty"));
+        hide($("today-list"));
+        callRpc("get_owner_dashboard_appointments", {
+          p_year: now.getFullYear(), p_month: now.getMonth() + 1, p_pin: state.pin
+        }).then(function (result) {
+          if (result.kind === "wrong_pin") { onWrongPin(); return; }
+          if (result.kind === "error") {
+            hide($("today-loading"));
+            show($("today-error"));
+            return;
+          }
+          renderToday(normalizeAppts(Array.isArray(result.data) ? result.data : []));
+        });
+      }
+
+      function renderToday(monthAppts) {
+        var t = todayStr();
+        var list = monthAppts.filter(function (a) { return a.date === t; });
+        state.today = list;
+        hide($("today-loading"));
+        hide($("today-error"));
+        var ul = $("today-list");
+        ul.innerHTML = "";
+        if (list.length === 0) {
+          hide(ul);
+          show($("today-empty"));
+          return;
+        }
+        hide($("today-empty"));
+        list.forEach(function (a) { ul.appendChild(apptRow(a)); });
+        show(ul);
+      }
+
+      /* ============ Gráfica de ganancias por semana ============
+         Barras SVG hechas a mano: una por semana del mes en pantalla
+         (semanas de lunes a domingo). Al tocar una barra, abajo se
+         desglosa esa semana día por día: día de la semana, fecha y
+         cuánto se ganó ese día. Solo suman las citas no canceladas,
+         igual que el total de ganancias del mes. */
+      function monthWeeks(year, month) {
+        var first = new Date(year, month - 1, 1);
+        var daysInMonth = new Date(year, month, 0).getDate();
+        var offset = (first.getDay() + 6) % 7; // lunes = 0
+        var count = Math.ceil((offset + daysInMonth) / 7);
+        var weeks = [];
+        for (var w = 0; w < count; w++) {
+          var start = w * 7 - offset + 1;
+          var days = [];
+          for (var d = Math.max(start, 1); d <= Math.min(start + 6, daysInMonth); d++) days.push(d);
+          weeks.push({ days: days });
+        }
+        return weeks;
+      }
+
+      function weekRangeLabel(year, month, week) {
+        var firstDay = week.days[0];
+        var lastDay = week.days[week.days.length - 1];
+        var mName = monthShortFmt.format(new Date(year, month - 1, 1)).replace(".", "");
+        return firstDay === lastDay
+          ? firstDay + " de " + mName
+          : firstDay + "–" + lastDay + " de " + mName;
+      }
+
+      function renderWeekChart(appts) {
+        var year = state.year, month = state.month;
+        var weeks = monthWeeks(year, month);
+        // Ganancias por día (solo citas no canceladas)
+        var byDay = {};
+        appts.forEach(function (a) {
+          if (a.canceled) return;
+          byDay[a.date] = (byDay[a.date] || 0) + a.price;
+        });
+        weeks.forEach(function (w) {
+          w.total = 0;
+          w.dayData = w.days.map(function (d) {
+            var ds = ymd(year, month, d);
+            var earn = byDay[ds] || 0;
+            w.total += earn;
+            return { day: d, dateStr: ds, earnings: earn };
+          });
+        });
+
+        // Semana elegida: se conserva si sigue siendo válida; si no, la
+        // semana de hoy cuando se ve el mes actual, o la primera.
+        var sel = state.selectedWeek;
+        if (typeof sel !== "number" || sel < 0 || sel >= weeks.length) {
+          sel = 0;
+          var now = new Date();
+          if (year === now.getFullYear() && month === now.getMonth() + 1) {
+            var todayDate = ymd(year, month, now.getDate());
+            for (var i = 0; i < weeks.length; i++) {
+              var hit = weeks[i].dayData.some(function (dd) { return dd.dateStr === todayDate; });
+              if (hit) { sel = i; break; }
+            }
+          }
+          state.selectedWeek = sel;
+        }
+
+        var max = 0;
+        weeks.forEach(function (w) { if (w.total > max) max = w.total; });
+
+        var W = 340, plotH = 110, topPad = 22, labelH = 34;
+        var H = topPad + plotH + labelH;
+        var slot = W / weeks.length;
+        var barW = Math.min(46, slot - 14);
+        var baseY = topPad + plotH;
+        var parts = [];
+        parts.push('<svg class="week-chart-svg" viewBox="0 0 ' + W + " " + H + '" role="group" aria-label="Ganancias por semana del mes">');
+        weeks.forEach(function (w, i) {
+          var cx = slot * i + slot / 2;
+          var h = max > 0 ? Math.round((w.total / max) * plotH) : 0;
+          if (w.total > 0 && h < 3) h = 3;
+          var x = cx - barW / 2;
+          var y = baseY - h;
+          var isSel = i === sel;
+          var fill = isSel ? "var(--accent)" : "#6b5c33";
+          var range = weekRangeLabel(year, month, w);
+          var aria = "Semana del " + range + ": " + money(w.total) + ". Ver el detalle por día.";
+          parts.push(
+            '<g class="week-bar-group" data-week="' + i + '" role="button" tabindex="0" aria-pressed="' + (isSel ? "true" : "false") + '" aria-label="' + esc(aria) + '">' +
+              '<rect x="' + (slot * i + 2) + '" y="0" width="' + (slot - 4) + '" height="' + H + '" fill="transparent"></rect>' +
+              '<text x="' + cx + '" y="' + (y - 6) + '" text-anchor="middle" font-size="11" font-weight="600" fill="' + (isSel ? "var(--accent)" : "var(--dim)") + '">' + esc(money(w.total)) + "</text>" +
+              '<rect class="week-bar" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(h, 2) + '" rx="4" fill="' + fill + '"></rect>' +
+              '<text x="' + cx + '" y="' + (baseY + 16) + '" text-anchor="middle" font-size="11" fill="' + (isSel ? "var(--text)" : "var(--dim)") + '">Sem ' + (i + 1) + "</text>" +
+              '<text x="' + cx + '" y="' + (baseY + 29) + '" text-anchor="middle" font-size="9.5" fill="var(--dim)">' + esc(range) + "</text>" +
+            "</g>"
+          );
+        });
+        parts.push('<line x1="0" y1="' + baseY + '" x2="' + W + '" y2="' + baseY + '" stroke="var(--border)" stroke-width="1"></line>');
+        parts.push("</svg>");
+        var chartBox = $("week-chart");
+        chartBox.innerHTML = parts.join("");
+        var groups = chartBox.querySelectorAll(".week-bar-group");
+        for (var gi = 0; gi < groups.length; gi++) {
+          (function (g) {
+            function pick() {
+              state.selectedWeek = Number(g.getAttribute("data-week"));
+              renderWeekChart(state.appointments);
+            }
+            g.addEventListener("click", pick);
+            g.addEventListener("keydown", function (e) {
+              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); }
+            });
+          })(groups[gi]);
+        }
+
+        renderWeekDetail(weeks[sel], year, month, sel);
+      }
+
+      function renderWeekDetail(week, year, month, idx) {
+        var box = $("week-detail");
+        if (!week) { box.innerHTML = ""; return; }
+        var rows = week.dayData.map(function (dd) {
+          var p = dd.dateStr.split("-").map(Number);
+          var dObj = new Date(p[0], p[1] - 1, p[2]);
+          var isToday = dd.dateStr === todayStr();
+          return '<li class="week-day-row">' +
+            '<span>' + capitalize(weekdayFmt.format(dObj)) + " " + dd.day + (isToday ? ' <span class="xsmall" style="color:var(--accent);">(hoy)</span>' : "") + "</span>" +
+            '<span class="font-display" style="font-size:1rem;' + (dd.earnings > 0 ? "color:var(--accent);" : "color:var(--dim);") + '">' + esc(money(dd.earnings)) + "</span></li>";
+        }).join("");
+        box.innerHTML =
+          '<div style="border-top:1px solid var(--border);margin-top:0.75rem;padding-top:0.75rem;">' +
+            '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:0.75rem;">' +
+              '<p class="subhead">Semana ' + (idx + 1) + " · " + esc(weekRangeLabel(year, month, week)) + "</p>" +
+              '<span class="font-display" style="font-size:1.125rem;font-weight:600;color:var(--accent);">' + esc(money(week.total)) + "</span>" +
+            "</div>" +
+            '<ul class="divider-list" style="margin-top:0.25rem;">' + rows + "</ul>" +
+          "</div>";
       }
 
       function renderApptGroups(appts, groupsBox) {
@@ -1162,8 +1403,11 @@
 
       /* ============ Editar cita ============ */
       function findAppt(id) {
-        for (var i = 0; i < state.appointments.length; i++) {
-          if (state.appointments[i].id === id) return state.appointments[i];
+        var pools = [state.appointments, state.today];
+        for (var p = 0; p < pools.length; p++) {
+          for (var i = 0; i < pools[p].length; i++) {
+            if (pools[p][i].id === id) return pools[p][i];
+          }
         }
         return null;
       }
