@@ -958,6 +958,8 @@
             customerPhone: row.customer_phone,
             includesEyebrows: !!row.includes_eyebrows,
             style: row.style,
+            transferReference: (typeof row.transfer_reference === "string" && row.transfer_reference.trim() !== "")
+              ? row.transfer_reference.trim() : null,
             canceled: row.canceled_at != null,
             price: apptPrice(row)
           };
@@ -1375,6 +1377,9 @@
             '<div style="flex:1;min-width:0;">' +
               '<p style="margin:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(a.customerName) + '</p>' +
               '<p class="small dim" style="margin:0;">' + esc(serviceLine) + '</p>';
+        if (typeof a.transferReference === "string" && a.transferReference.trim() !== "") {
+          html += '<p class="small dim" style="margin:0;">Folio: ' + esc(a.transferReference.trim()) + '</p>';
+        }
         if (a.canceled) {
           html += '<span class="badge-canceled">Cancelada</span>';
         } else {
