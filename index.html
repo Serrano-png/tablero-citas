@@ -1470,9 +1470,10 @@
         }).join("");
         box.innerHTML =
           '<div style="border-top:1px solid var(--border);margin-top:0.75rem;padding-top:0.75rem;">' +
-            '<div style="display:flex;align-items:baseline;justify-content:flex-end;gap:0.75rem;">' +
-              '<span class="font-display" style="font-size:1.125rem;font-weight:600;color:var(--accent);">' + esc(money(week.total)) + "</span>" +
-            "</div>" +
+            (week.total > 0 ?
+              '<div style="display:flex;align-items:baseline;justify-content:flex-end;gap:0.75rem;">' +
+                '<span class="font-display" style="font-size:1.125rem;font-weight:600;color:var(--accent);">' + esc(money(week.total)) + "</span>" +
+              "</div>" : "") +
             (week.total > 0 ? '<p class="small" style="margin:0.375rem 0 0;font-weight:500;">' + splitSummaryHtml(week) + "</p>" : "") +
             '<ul class="divider-list" style="margin-top:0.25rem;">' + rows + "</ul>" +
           "</div>";
