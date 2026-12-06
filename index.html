@@ -1448,8 +1448,9 @@
 
       /* ============ Gráfica de ganancias por semana ============
          Barras SVG hechas a mano: una por semana del mes en pantalla
-         (semanas de lunes a sábado: el domingo la barbería está
-         cerrada y ese día no aparece en la gráfica ni en el detalle).
+         (semanas de lunes a domingo, 7 días: el domingo es la séptima
+         barra de cada semana, porque el dueño puede agendar citas en
+         domingo desde el tablero).
          Cada semana natural del mes tiene su barra (4 o 5 según cómo
          caiga el calendario); como cada día del mes cae en una sola
          semana, la suma de las barras cuadra con las ganancias del
@@ -1467,8 +1468,8 @@
           var start = w * 7 - offset + 1;
           var days = [];
           for (var d = Math.max(start, 1); d <= Math.min(start + 6, daysInMonth); d++) {
-            // El domingo no entra: es el día que la barbería cierra.
-            if (new Date(year, month - 1, d).getDay() !== 0) days.push(d);
+            // Entran los 7 días de la semana, domingo incluido.
+            days.push(d);
           }
           if (days.length > 0) weeks.push({ days: days });
         }
