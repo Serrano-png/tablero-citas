@@ -548,11 +548,7 @@
                 </div>
                 <div style="margin-top:0.75rem;">
                   <label class="field-label" for="manual-service">Servicio</label>
-                  <select id="manual-service" class="input" aria-label="Servicio">
-                    <option value="corte">Corte</option>
-                    <option value="barba">Barba</option>
-                    <option value="combo">Corte + barba</option>
-                  </select>
+                  <select id="manual-service" class="input" aria-label="Servicio"></select>
                 </div>
                 <div style="margin-top:0.75rem;">
                   <label class="field-label" for="manual-name">Nombre</label>
@@ -587,11 +583,7 @@
                 </div>
                 <div style="margin-top:0.75rem;">
                   <label class="field-label" for="walkin-service">Servicio</label>
-                  <select id="walkin-service" class="input" aria-label="Servicio">
-                    <option value="corte">Corte</option>
-                    <option value="barba">Barba</option>
-                    <option value="combo">Corte + barba</option>
-                  </select>
+                  <select id="walkin-service" class="input" aria-label="Servicio"></select>
                 </div>
                 <div style="margin-top:0.75rem;">
                   <label class="field-label" for="walkin-payment">Método de pago</label>
@@ -695,11 +687,7 @@
           </div>
           <div style="margin-top:1rem;">
             <label class="field-label" for="edit-service">Servicio</label>
-            <select id="edit-service" class="input">
-              <option value="corte">Corte</option>
-              <option value="barba">Barba</option>
-              <option value="combo">Corte + barba</option>
-            </select>
+            <select id="edit-service" class="input"></select>
             <p class="xsmall dim" style="margin:0.25rem 0 0;">La duración se ajusta sola al cambiar el servicio.</p>
           </div>
           <p id="edit-error" role="alert" class="error-text hidden" style="margin-top:0.75rem;"></p>
@@ -807,6 +795,7 @@
       resetPrices();
 
       function loadServices() {
+
         var controller = ("AbortController" in window) ? new AbortController() : null;
         var timer = controller ? setTimeout(function () { controller.abort(); }, 20000) : null;
         var url = SUPABASE_URL + "/rest/v1/services?select=id,name,duration_minutes,price,is_addon&active=eq.true";
@@ -850,6 +839,38 @@
         }).catch(function () {
           if (timer) clearTimeout(timer);
           resetPrices();
+        }).then(function () {
+          fillServiceSelects();
+        });
+      }
+
+      /* Reconstruye los selectores de servicio (agendar manual, walk-in
+         y editar cita) desde los servicios cargados de Supabase
+         (state.serviceOrder / state.prices), para que un servicio nuevo
+         aparezca en todo el tablero sin tocar el HTML. Los adicionales
+         (is_addon, ej. cejas) no van como servicio principal: en el
+         formulario manual se marcan aparte con su casilla. */
+      function fillServiceSelects() {
+        var order = (state.serviceOrder && state.serviceOrder.length) ? state.serviceOrder.slice() : SERVICE_ORDER.slice();
+        Object.keys(state.prices || {}).forEach(function (id) {
+          if (order.indexOf(id) === -1) order.push(id);
+        });
+        var mainIds = order.filter(function (id) {
+          var p = state.prices[id];
+          return p && !p.isAddon;
+        });
+        ["manual-service", "walkin-service", "edit-service"].forEach(function (selId) {
+          var sel = document.getElementById(selId);
+          if (!sel) return;
+          var prev = sel.value;
+          sel.innerHTML = "";
+          mainIds.forEach(function (id) {
+            var opt = document.createElement("option");
+            opt.value = id;
+            opt.textContent = state.prices[id].name;
+            sel.appendChild(opt);
+          });
+          if (prev && mainIds.indexOf(prev) !== -1) sel.value = prev;
         });
       }
 
@@ -1095,6 +1116,7 @@
         return state.prices[id] || { name: id, price: 0 };
       }
       function apptPrice(row) {
+        if (row.price != null && Number(row.price) > 0) return Number(row.price);
         var base = serviceInfo(row.service_id).price;
         var extra = row.includes_eyebrows ? serviceInfo("cejas").price : 0;
         return base + extra;
@@ -1815,7 +1837,20 @@
         $("edit-when").textContent = formatDay(a.date) + " · " + formatTime(a.time);
         $("edit-name").value = a.customerName;
         $("edit-phone").value = a.customerPhone;
-        $("edit-service").value = a.serviceId;
+        // Si el servicio de la cita ya no está en la lista cargada (ej.
+        // se desactivó), se agrega como opción para no perderlo al guardar.
+        var svcSel = $("edit-service");
+        var svcFound = false;
+        for (var si = 0; si < svcSel.options.length; si++) {
+          if (svcSel.options[si].value === a.serviceId) { svcFound = true; break; }
+        }
+        if (!svcFound) {
+          var svcOpt = document.createElement("option");
+          svcOpt.value = a.serviceId;
+          svcOpt.textContent = a.serviceName || a.serviceId;
+          svcSel.appendChild(svcOpt);
+        }
+        svcSel.value = a.serviceId;
         hide($("edit-error"));
         show($("edit-modal"));
       }
@@ -2228,6 +2263,7 @@
         var now = new Date();
         state.year = now.getFullYear();
         state.month = now.getMonth() + 1;
+        fillServiceSelects();
         var stored = readStoredPin();
         if (stored && /^\d{4}$/.test(stored)) {
           state.pin = stored;
