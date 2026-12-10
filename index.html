@@ -562,13 +562,7 @@
                   <input id="manual-eyebrows" type="checkbox" />
                   <span>Incluye cejas (+$50)</span>
                 </label>
-                <div style="margin-top:0.75rem;">
-                  <label class="field-label" for="manual-payment">Método de pago</label>
-                  <select id="manual-payment" class="input" aria-label="Método de pago">
-                    <option value="efectivo">Efectivo</option>
-                    <option value="transferencia">Transferencia</option>
-                  </select>
-                </div>
+                <p class="small dim" style="margin:0.75rem 0 0;">El método de pago se elige al terminar el corte.</p>
                 <p id="manual-error" role="alert" class="error-text hidden" style="margin-top:0.75rem;"></p>
                 <button type="submit" id="manual-btn" class="btn-accent" style="margin-top:1rem;">Agendar cita</button>
               </form>
@@ -1955,12 +1949,10 @@
           var name = $("manual-name").value.trim();
           var phone = $("manual-phone").value;
           var eyebrows = $("manual-eyebrows").checked;
-          var payment = $("manual-payment").value;
           if (!dateVal) { err.textContent = "Elige la fecha."; show(err); return; }
           if (!timeVal) { err.textContent = "Elige la hora."; show(err); return; }
           if (!name) { err.textContent = "Escribe el nombre del cliente."; show(err); return; }
           if (!/^\d{10}$/.test(phone)) { err.textContent = "El celular debe tener 10 dígitos."; show(err); return; }
-          if (payment !== "efectivo" && payment !== "transferencia") { err.textContent = "Elige el método de pago."; show(err); return; }
           hide(err);
           var btn = $("manual-btn");
           btn.disabled = true; btn.textContent = "Agendando…";
@@ -1972,7 +1964,7 @@
             p_customer_name: name,
             p_customer_phone: phone,
             p_includes_eyebrows: eyebrows,
-            p_payment_method: payment
+            p_payment_method: null
           }).then(function (result) {
             btn.disabled = false; btn.textContent = "Agendar cita";
             if (result.kind === "wrong_pin") { onWrongPin(); return; }
