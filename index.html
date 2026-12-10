@@ -230,6 +230,20 @@
       /* Citas */
       .appt-row { padding: 0.75rem 1rem; }
       .appt-row.canceled { opacity: 0.6; }
+      /* Próxima cita por atender: se distingue de un vistazo con fondo
+         dorado suave, borde dorado completo y la etiqueta "Siguiente". */
+      .appt-row.next {
+        background: var(--surface-2);
+        border: 1px solid var(--accent) !important;
+        border-radius: var(--radius);
+        margin: 0.5rem 0;
+      }
+      .appt-row.completed { opacity: 0.75; }
+      .tag-next {
+        background: var(--accent); border-color: var(--accent);
+        color: var(--accent-ink); text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
       .appt-time { width: 5.5rem; flex-shrink: 0; }
       .appt-actions { margin-top: 0.5rem; display: flex; gap: 0.5rem; padding-left: 6.25rem; }
       .badge-canceled {
@@ -761,6 +775,8 @@
         serviceOrder: SERVICE_ORDER.slice(),
         appointments: [],
         today: [],            // citas de hoy (siempre del mes en curso)
+        todayNextId: null,    // id de la próxima cita por atender hoy
+        scrollToTodayNext: false, // tras terminar un corte, subir a la siguiente
         todayExpanded: false, // citas de hoy desplegadas (si no, solo 3)
         selectedWeek: null,   // semana elegida en la gráfica
         editingId: null,
@@ -1394,22 +1410,26 @@
 
       function renderToday(monthAppts) {
         var t = todayStr();
-        // Primero las próximas: las que aún no empiezan, de la más
-        // cercana a la más lejana. Después las que ya pasaron, en
-        // orden de hora. Ej.: si es la 1 p. m. y hay citas a las
-        // 2 p. m. y a las 4 p. m., arriba va la de las 2 y luego la de las 4.
-        var now = new Date();
-        var nowMinutes = now.getHours() * 60 + now.getMinutes();
-        function timeMinutes(a) {
-          var p = String(a.time || "").split(":").map(Number);
-          return (p[0] || 0) * 60 + (p[1] || 0);
-        }
+        /* Orden de la fila del día:
+           1. Pendientes, en orden cronológico estricto (de la primera
+              cita del día a la última): así la lista es la fila de
+              trabajo y la primera pendiente es siempre la próxima
+              cita por atender.
+           2. Terminadas, también en orden cronológico: al terminar un
+              corte con "Terminar corte", la cita sale de la fila de
+              pendientes y se recorre debajo de ellas, por lo que la
+              siguiente por atender sube y queda visible arriba.
+           3. Canceladas al final, para que no estorben arriba.
+           Dentro de cada grupo el orden es por hora, de la primera
+           cita del día a la última. */
+        function byTime(a, b) { return a.time.localeCompare(b.time); }
         var todays = monthAppts.filter(function (a) { return a.date === t; });
-        var upcoming = todays.filter(function (a) { return timeMinutes(a) >= nowMinutes; })
-          .sort(function (a, b) { return a.time.localeCompare(b.time); });
-        var past = todays.filter(function (a) { return timeMinutes(a) < nowMinutes; })
-          .sort(function (a, b) { return a.time.localeCompare(b.time); });
-        var list = upcoming.concat(past);
+        var pending = todays.filter(function (a) { return !a.canceled && !a.completed; }).sort(byTime);
+        var completed = todays.filter(function (a) { return !a.canceled && a.completed; }).sort(byTime);
+        var canceled = todays.filter(function (a) { return a.canceled; }).sort(byTime);
+        var list = pending.concat(completed, canceled);
+        // La próxima cita por atender es la primera pendiente del día.
+        state.todayNextId = pending.length > 0 ? pending[0].id : null;
         state.today = list;
         hide($("today-loading"));
         hide($("today-error"));
@@ -1423,10 +1443,25 @@
           return;
         }
         hide($("today-empty"));
-        // Por defecto solo se ven las 3 primeras; el botón despliega el resto.
+        // Por defecto solo se ven las 3 primeras de la fila (la próxima
+        // por atender y las dos que siguen); el botón despliega el resto.
+        // Como las terminadas salen de la fila de pendientes, al terminar
+        // un corte la ventana avanza sola: entra la siguiente cita.
         var visible = state.todayExpanded ? list : list.slice(0, 3);
-        visible.forEach(function (a) { ul.appendChild(apptRow(a)); });
+        visible.forEach(function (a) { ul.appendChild(apptRow(a, a.id === state.todayNextId)); });
         show(ul);
+        // Tras terminar un corte, la siguiente cita queda visible arriba:
+        // se lleva la vista hasta el inicio de la lista de hoy.
+        if (state.scrollToTodayNext) {
+          state.scrollToTodayNext = false;
+          var nextRow = ul.querySelector(".appt-row.next");
+          var anchor = nextRow || ul;
+          setTimeout(function () {
+            if (anchor && anchor.scrollIntoView) {
+              anchor.scrollIntoView({ block: "start", behavior: "smooth" });
+            }
+          }, 50);
+        }
         if (list.length > 3) {
           toggle.textContent = state.todayExpanded ? "Mostrar menos" : "Mostrar citas";
           show(toggle);
@@ -1696,9 +1731,11 @@
         renderList();
       });
 
-      function apptRow(a) {
+      function apptRow(a, isNext) {
         var li = document.createElement("li");
-        li.className = "appt-row" + (a.canceled ? " canceled" : "");
+        li.className = "appt-row" + (a.canceled ? " canceled" : "") +
+          (a.completed && !a.canceled ? " completed" : "") +
+          (isNext ? " next" : "");
         var serviceLine = a.serviceName + (a.includesEyebrows ? " + Cejas" : "") + (a.style ? " · Estilo: " + a.style : "");
         var html =
           '<div style="display:flex;align-items:flex-start;gap:0.75rem;">' +
@@ -1712,8 +1749,9 @@
         if (typeof a.transferReference === "string" && a.transferReference.trim() !== "") {
           html += '<p class="small dim" style="margin:0;">Folio: ' + esc(a.transferReference.trim()) + '</p>';
         }
-        // Etiquetas: Walk-in, Terminada y método de pago
+        // Etiquetas: Siguiente, Walk-in, Terminada y método de pago
         var tags = [];
+        if (isNext) tags.push('<span class="tag tag-next">Siguiente</span>');
         if (a.isWalkin) tags.push('<span class="tag tag-walkin">Walk-in</span>');
         if (a.completed) tags.push('<span class="tag tag-done">Terminada</span>');
         if (!a.canceled) {
@@ -1757,14 +1795,17 @@
             editBtn.addEventListener("click", function () { openEdit(a); });
             actions.appendChild(editBtn);
           }
-          var cancelBtn = document.createElement("button");
-          cancelBtn.type = "button";
-          cancelBtn.className = "text-btn";
-          cancelBtn.style.color = "var(--danger)";
-          cancelBtn.setAttribute("aria-label", "Cancelar cita de " + a.customerName);
-          cancelBtn.innerHTML = ICON_BAN + "Cancelar";
-          cancelBtn.addEventListener("click", function () { openCancel(a); });
-          actions.appendChild(cancelBtn);
+          // Una cita ya terminada no se cancela: sin botón de Cancelar.
+          if (!a.completed) {
+            var cancelBtn = document.createElement("button");
+            cancelBtn.type = "button";
+            cancelBtn.className = "text-btn";
+            cancelBtn.style.color = "var(--danger)";
+            cancelBtn.setAttribute("aria-label", "Cancelar cita de " + a.customerName);
+            cancelBtn.innerHTML = ICON_BAN + "Cancelar";
+            cancelBtn.addEventListener("click", function () { openCancel(a); });
+            actions.appendChild(cancelBtn);
+          }
           li.appendChild(actions);
         }
         return li;
@@ -1810,6 +1851,9 @@
               return;
             }
             notify("Corte terminado.", "ok");
+            // La fila avanza: al recargar, la terminada sale de las
+            // pendientes y la siguiente por atender queda arriba.
+            state.scrollToTodayNext = true;
             loadMonth();
           });
         }
