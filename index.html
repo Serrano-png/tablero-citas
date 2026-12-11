@@ -33,6 +33,7 @@
         --accent-ink: #14110b;
         --danger: #d08a76;
         --wa: #25d366;
+        --card-pay: #8ab8dd;
         --radius: 14px;
         --font-display: "Oswald", "Arial Narrow", system-ui, sans-serif;
         --font-body: "Inter", system-ui, -apple-system, sans-serif;
@@ -266,6 +267,7 @@
       .tag-done { border-color: var(--wa); color: var(--wa); }
       .tag-pay-efectivo { color: var(--accent); }
       .tag-pay-transferencia { color: var(--wa); }
+      .tag-pay-tarjeta { color: var(--card-pay); }
       .tag-pay-pendiente { color: var(--dim); }
       .tags-row { margin-top: 0.375rem; display: flex; flex-wrap: wrap; gap: 0.375rem; }
       .finish-box {
@@ -498,6 +500,7 @@
               <div class="legend" aria-label="Leyenda de métodos de pago">
                 <span class="legend-item"><span class="legend-dot" style="background:var(--accent);"></span>Efectivo</span>
                 <span class="legend-item"><span class="legend-dot" style="background:var(--wa);"></span>Transferencia</span>
+                <span class="legend-item"><span class="legend-dot" style="background:var(--card-pay);"></span>Tarjeta (neto)</span>
                 <span class="legend-item"><span class="legend-dot" style="background:#6b5c33;"></span>Pendiente</span>
               </div>
               <p class="xsmall dim" style="margin:0.5rem 0 0;">Toca una semana para ver cuánto se ganó cada día.</p>
@@ -598,7 +601,9 @@
                   <select id="walkin-payment" class="input" aria-label="Método de pago">
                     <option value="efectivo">Efectivo</option>
                     <option value="transferencia">Transferencia</option>
+                    <option value="tarjeta">Tarjeta</option>
                   </select>
+                  <p id="walkin-card-note" class="small dim hidden" style="margin:0.5rem 0 0;"></p>
                 </div>
                 <p id="walkin-error" role="alert" class="error-text hidden" style="margin-top:0.75rem;"></p>
                 <button type="submit" id="walkin-btn" class="btn-accent" style="margin-top:1rem;">Registrar walk-in</button>
@@ -766,6 +771,13 @@
       };
       var SERVICE_ORDER = ["corte", "barba", "combo", "cejas"];
       var PIN_KEY = "tablero-citas-pin";
+      /* Tarjeta (BBVA Zona de cobro): comisión de 2.99% + 16% de IVA
+         sobre la comisión. Lo que llega al banco es el monto cobrado
+         × (1 − 0.0299 × 1.16) = monto × 0.965316. Las ganancias
+         cuentan solo ese neto para que el mes cuadre con el banco. */
+      var CARD_FEE_RATE = 0.0299 * 1.16;
+      var CARD_NET_FACTOR = 1 - CARD_FEE_RATE;
+      function cardNet(amount) { return amount * CARD_NET_FACTOR; }
 
       /* ============ Estado ============ */
       var state = {
@@ -1134,7 +1146,7 @@
 
       function normalizeAppts(rows) {
         return rows.map(function (row) {
-          var pm = (row.payment_method === "efectivo" || row.payment_method === "transferencia")
+          var pm = (row.payment_method === "efectivo" || row.payment_method === "transferencia" || row.payment_method === "tarjeta")
             ? row.payment_method : null;
           return {
             id: row.id,
@@ -1160,50 +1172,66 @@
         });
       }
 
+      /* Desglose de una cita por método de pago. El anticipo de $50
+         siempre es transferencia; el resto va al método elegido al
+         terminar el corte. Si el resto se cobró con tarjeta, cuenta
+         solo el neto que llega al banco (ya descontadas la comisión
+         de BBVA y su IVA), y `comision` guarda lo descontado. El
+         total es efectivo + transferencia + tarjeta neto + pendiente. */
       function apptSplit(a) {
-        var out = { efectivo: 0, transferencia: 0, pendiente: 0, total: 0 };
+        var out = { efectivo: 0, transferencia: 0, tarjeta: 0, pendiente: 0, comision: 0, total: 0 };
         if (!a || a.canceled) return out;
         var precio = a.price || 0;
         var anticipo = (typeof a.transferReference === "string" && a.transferReference.trim() !== "") ? 50 : 0;
         var resto = precio - anticipo;
         if (resto < 0) resto = 0;
-        out.total = precio;
         if (a.paymentMethod === "efectivo") {
           out.efectivo += resto;
           out.transferencia += anticipo;
         } else if (a.paymentMethod === "transferencia") {
           out.transferencia += resto + anticipo;
+        } else if (a.paymentMethod === "tarjeta") {
+          out.tarjeta += cardNet(resto);
+          out.comision += resto - cardNet(resto);
+          out.transferencia += anticipo;
         } else {
           out.pendiente += resto;
           out.transferencia += anticipo;
         }
+        out.total = out.efectivo + out.transferencia + out.tarjeta + out.pendiente;
         return out;
       }
 
       function splitSummaryText(s) {
-        var txt = "Efectivo " + money(s.efectivo) + " · Transferencia " + money(s.transferencia);
+        var txt = "Efectivo " + money(s.efectivo) + " · Transferencia " + money(s.transferencia) +
+          " · Tarjeta (neto) " + money(s.tarjeta || 0);
         if (s.pendiente > 0) txt += " · Pendiente " + money(s.pendiente);
+        if (s.comision > 0) txt += " · Comisión tarjeta ya descontada " + money(s.comision);
         return txt;
       }
 
       /* Desglose con color por método (dorado = efectivo, verde =
-         transferencia), para que se lea claro en el detalle de la semana. */
+         transferencia, azul = tarjeta neto), para que se lea claro
+         en el detalle de la semana. */
       function splitSummaryHtml(s) {
         var parts = [
           '<span style="color:var(--accent);">Efectivo ' + esc(money(s.efectivo)) + "</span>",
           '<span style="color:var(--wa);">Transferencia ' + esc(money(s.transferencia)) + "</span>"
         ];
+        if (s.tarjeta > 0) parts.push('<span style="color:var(--card-pay);">Tarjeta (neto) ' + esc(money(s.tarjeta)) + "</span>");
         if (s.pendiente > 0) parts.push('<span style="color:var(--dim);">Pendiente ' + esc(money(s.pendiente)) + "</span>");
         return parts.join(' <span style="color:var(--dim);">·</span> ');
       }
 
       function monthSplit(appts) {
-        var total = { efectivo: 0, transferencia: 0, pendiente: 0, total: 0 };
+        var total = { efectivo: 0, transferencia: 0, tarjeta: 0, pendiente: 0, comision: 0, total: 0 };
         (appts || []).forEach(function (a) {
           var s = apptSplit(a);
           total.efectivo += s.efectivo;
           total.transferencia += s.transferencia;
+          total.tarjeta += s.tarjeta;
           total.pendiente += s.pendiente;
+          total.comision += s.comision;
           total.total += s.total;
         });
         return total;
@@ -1218,10 +1246,11 @@
         appts.forEach(function (a) {
           if (a.canceled) { canceled++; return; }
           completed++;
-          earnings += a.price;
+          var neto = apptSplit(a).total;
+          earnings += neto;
           if (a.includesEyebrows) eyebrows++;
           var entry = byService[a.serviceId] || { serviceId: a.serviceId, serviceName: a.serviceName, count: 0, earnings: 0 };
-          entry.count++; entry.earnings += a.price;
+          entry.count++; entry.earnings += neto;
           byService[a.serviceId] = entry;
         });
 
@@ -1522,9 +1551,10 @@
         appts.forEach(function (a) {
           if (a.canceled) return;
           var s = apptSplit(a);
-          var cur = byDay[a.date] || { efectivo: 0, transferencia: 0, pendiente: 0, total: 0 };
+          var cur = byDay[a.date] || { efectivo: 0, transferencia: 0, tarjeta: 0, pendiente: 0, total: 0 };
           cur.efectivo += s.efectivo;
           cur.transferencia += s.transferencia;
+          cur.tarjeta += s.tarjeta;
           cur.pendiente += s.pendiente;
           cur.total += s.total;
           byDay[a.date] = cur;
@@ -1533,16 +1563,18 @@
           w.total = 0;
           w.efectivo = 0;
           w.transferencia = 0;
+          w.tarjeta = 0;
           w.pendiente = 0;
           w.dayData = w.days.map(function (d) {
             var ds = ymd(year, month, d);
-            var dd = byDay[ds] || { efectivo: 0, transferencia: 0, pendiente: 0, total: 0 };
+            var dd = byDay[ds] || { efectivo: 0, transferencia: 0, tarjeta: 0, pendiente: 0, total: 0 };
             var earn = dd.total;
             w.total += earn;
             w.efectivo += dd.efectivo;
             w.transferencia += dd.transferencia;
+            w.tarjeta += dd.tarjeta;
             w.pendiente += dd.pendiente;
-            return { day: d, dateStr: ds, earnings: earn, efectivo: dd.efectivo, transferencia: dd.transferencia, pendiente: dd.pendiente };
+            return { day: d, dateStr: ds, earnings: earn, efectivo: dd.efectivo, transferencia: dd.transferencia, tarjeta: dd.tarjeta, pendiente: dd.pendiente };
           });
         });
 
@@ -1581,18 +1613,27 @@
           var isSel = i === sel;
           var range = weekRangeLabel(year, month, w);
           var aria = "Semana del " + range + ": " + money(w.total) + ". Ver el detalle por día.";
-          // Barras apiladas: efectivo abajo (dorado), transferencia en medio (verde), pendiente arriba (marrón)
+          // Barras apiladas: efectivo abajo (dorado), transferencia (verde),
+          // tarjeta neto (azul) y pendiente arriba (marrón)
           var segs = [];
           if (w.total > 0) {
-            var hEf = Math.round(h * (w.efectivo / w.total));
-            var hTr = Math.round(h * (w.transferencia / w.total));
-            var hPe = Math.max(0, h - hEf - hTr);
-            // Ajuste si pendiente es 0: que efectivo+transferencia sumen h
-            if (w.pendiente === 0) { hPe = 0; hTr = h - hEf; }
-            var curY = baseY;
-            if (hEf > 0) { curY -= hEf; segs.push('<rect class="week-bar" x="' + x + '" y="' + curY + '" width="' + barW + '" height="' + hEf + '" fill="var(--accent)"></rect>'); }
-            if (hTr > 0) { curY -= hTr; segs.push('<rect class="week-bar" x="' + x + '" y="' + curY + '" width="' + barW + '" height="' + hTr + '" fill="var(--wa)"></rect>'); }
-            if (hPe > 0) { curY -= hPe; segs.push('<rect class="week-bar" x="' + x + '" y="' + curY + '" width="' + barW + '" height="' + hPe + '" fill="#6b5c33"></rect>'); }
+            var segDefs = [
+              { value: w.efectivo, color: "var(--accent)" },
+              { value: w.transferencia, color: "var(--wa)" },
+              { value: w.tarjeta, color: "var(--card-pay)" },
+              { value: w.pendiente, color: "#6b5c33" }
+            ].filter(function (d) { return d.value > 0; });
+            var curY = baseY, usedH = 0;
+            segDefs.forEach(function (d, di) {
+              var segH = di === segDefs.length - 1
+                ? Math.max(0, h - usedH)
+                : Math.round(h * (d.value / w.total));
+              usedH += segH;
+              if (segH > 0) {
+                curY -= segH;
+                segs.push('<rect class="week-bar" x="' + x + '" y="' + curY + '" width="' + barW + '" height="' + segH + '" fill="' + d.color + '"></rect>');
+              }
+            });
             if (segs.length === 0) segs.push('<rect class="week-bar" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + Math.max(h, 2) + '" rx="4" fill="var(--accent)"></rect>');
           } else {
             segs.push('<rect class="week-bar" x="' + x + '" y="' + (baseY - 2) + '" width="' + barW + '" height="2" rx="4" fill="#6b5c33"></rect>');
@@ -1637,7 +1678,7 @@
           var isToday = dd.dateStr === todayStr();
           var splitHtml = "";
           if (dd.earnings > 0) {
-            splitHtml = splitSummaryHtml({ efectivo: dd.efectivo || 0, transferencia: dd.transferencia || 0, pendiente: dd.pendiente || 0 });
+            splitHtml = splitSummaryHtml({ efectivo: dd.efectivo || 0, transferencia: dd.transferencia || 0, tarjeta: dd.tarjeta || 0, pendiente: dd.pendiente || 0 });
           }
           return '<li class="week-day-row">' +
             '<span style="min-width:0;">' + capitalize(weekdayFmt.format(dObj)) + " " + dd.day + (isToday ? ' <span class="xsmall" style="color:var(--accent);">(hoy)</span>' : "") +
@@ -1757,6 +1798,7 @@
         if (!a.canceled) {
           if (a.paymentMethod === "efectivo") tags.push('<span class="tag tag-pay-efectivo">Efectivo</span>');
           else if (a.paymentMethod === "transferencia") tags.push('<span class="tag tag-pay-transferencia">Transferencia</span>');
+          else if (a.paymentMethod === "tarjeta") tags.push('<span class="tag tag-pay-tarjeta">Tarjeta</span>');
           else tags.push('<span class="tag tag-pay-pendiente">Pendiente</span>');
         }
         if (tags.length > 0) {
@@ -1829,11 +1871,13 @@
           '<p style="margin:0;font-weight:600;">¿Cómo pagó el resto?</p>' +
           '<p class="small dim" style="margin:0.25rem 0 0;">Resto: <strong style="color:var(--text);">' + esc(money(resto)) + '</strong>' +
           (anticipo > 0 ? ' <span>(anticipo de ' + esc(money(anticipo)) + ' ya entró por transferencia)</span>' : '') + '</p>' +
+          '<p class="small dim" style="margin:0.25rem 0 0;">Con tarjeta te caen <strong style="color:var(--card-pay);">' + esc(money(cardNet(resto))) + '</strong> (comisión BBVA con IVA: ' + esc(money(resto - cardNet(resto))) + ').</p>' +
           '<p class="error-text hidden" role="alert" style="margin-top:0.5rem;"></p>' +
           '<div style="display:flex;gap:0.5rem;margin-top:0.75rem;flex-wrap:wrap;">' +
-            '<button type="button" class="btn-accent finish-efectivo" style="flex:1;width:auto;padding:0.625rem;">Efectivo</button>' +
-            '<button type="button" class="btn-outline finish-transferencia" style="flex:1;width:auto;padding:0.625rem;border-color:var(--wa);color:var(--wa);">Transferencia</button>' +
-            '<button type="button" class="btn-outline finish-volver" style="flex:1;width:auto;padding:0.625rem;">Volver</button>' +
+            '<button type="button" class="btn-accent finish-efectivo" style="flex:1 1 40%;width:auto;padding:0.625rem;">Efectivo</button>' +
+            '<button type="button" class="btn-outline finish-transferencia" style="flex:1 1 40%;width:auto;padding:0.625rem;border-color:var(--wa);color:var(--wa);">Transferencia</button>' +
+            '<button type="button" class="btn-outline finish-tarjeta" style="flex:1 1 40%;width:auto;padding:0.625rem;border-color:var(--card-pay);color:var(--card-pay);">Tarjeta</button>' +
+            '<button type="button" class="btn-outline finish-volver" style="flex:1 1 40%;width:auto;padding:0.625rem;">Volver</button>' +
           '</div>';
         li.appendChild(box);
         var errEl = box.querySelector("[role='alert']");
@@ -1859,6 +1903,7 @@
         }
         box.querySelector(".finish-efectivo").addEventListener("click", function () { doFinish("efectivo"); });
         box.querySelector(".finish-transferencia").addEventListener("click", function () { doFinish("transferencia"); });
+        box.querySelector(".finish-tarjeta").addEventListener("click", function () { doFinish("tarjeta"); });
       }
 
       /* ============ Editar cita ============ */
@@ -2021,6 +2066,19 @@
           });
         });
 
+        // Nota del neto cuando el walk-in se cobra con tarjeta
+        function updateWalkinCardNote() {
+          var note = $("walkin-card-note");
+          if (!note) return;
+          if ($("walkin-payment").value !== "tarjeta") { hide(note); return; }
+          var precio = serviceInfo($("walkin-service").value).price || 0;
+          note.innerHTML = "Con tarjeta te caen <strong style=\"color:var(--card-pay);\">" + esc(money(cardNet(precio))) +
+            "</strong> de " + esc(money(precio)) + " (comisión BBVA con IVA: " + esc(money(precio - cardNet(precio))) + ").";
+          show(note);
+        }
+        $("walkin-payment").addEventListener("change", updateWalkinCardNote);
+        $("walkin-service").addEventListener("change", updateWalkinCardNote);
+
         var walkinForm = $("walkin-form");
         if (walkinForm) walkinForm.addEventListener("submit", function (e) {
           e.preventDefault();
@@ -2029,7 +2087,7 @@
           var serviceId = $("walkin-service").value;
           var payment = $("walkin-payment").value;
           if (!name) { err.textContent = "Escribe el nombre del cliente."; show(err); return; }
-          if (payment !== "efectivo" && payment !== "transferencia") { err.textContent = "Elige el método de pago."; show(err); return; }
+          if (payment !== "efectivo" && payment !== "transferencia" && payment !== "tarjeta") { err.textContent = "Elige el método de pago."; show(err); return; }
           hide(err);
           var btn = $("walkin-btn");
           btn.disabled = true; btn.textContent = "Registrando…";
