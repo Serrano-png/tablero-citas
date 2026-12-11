@@ -295,9 +295,9 @@
       .split-label { display: flex; align-items: center; gap: 0.5rem; }
       .split-dot { width: 0.75rem; height: 0.75rem; border-radius: 0.25rem; flex-shrink: 0; display: inline-block; }
       .split-amount { font-variant-numeric: tabular-nums; }
-      /* Variante compacta (desglose por día): las cuatro operaciones
-         apretadas en una columna dentro de cada día, que ya va de
-         2 en 2 por fila. Las cuatro siguen parejas y con su monto. */
+      /* Variante compacta (desglose por día): Efectivo, Transferencia
+         y Tarjeta apretadas en una columna dentro de cada día, que ya
+         va de 2 en 2 por fila. Sin "Pendiente" en los días. */
       .split-rows-compact { margin-top: 0.125rem; }
       .split-rows-compact .split-row {
         padding: 0.0625rem 0; font-size: 0.75rem; line-height: 1.35; gap: 0.5rem;
@@ -1243,18 +1243,24 @@
         return out;
       }
 
-      /* Desglose por método de pago en cuatro filas uniformes:
-         Efectivo, Transferencia, Tarjeta y Pendiente, mismo formato
-         y tamaño para las cuatro, ninguna sola abajo. El monto de
-         Tarjeta ya trae descontada la comisión de BBVA con su IVA;
-         solo se muestra como "Tarjeta", igual que los demás cobros. */
+      /* Desglose por método de pago en filas uniformes, mismo formato
+         y tamaño para todas, ninguna sola abajo. En el desglose
+         principal (mes y resumen de la semana) van las cuatro:
+         Efectivo, Transferencia, Tarjeta y Pendiente. En el desglose
+         compacto de cada día "Pendiente" no se muestra (solo quedan
+         Efectivo, Transferencia y Tarjeta), aunque sigue contando en
+         los totales. El monto de Tarjeta ya trae descontada la
+         comisión de BBVA con su IVA; solo se muestra como "Tarjeta",
+         igual que los demás cobros. */
       function splitRowsHtml(s, compact) {
         var defs = [
           { label: "Efectivo", value: s.efectivo || 0, color: "var(--accent)" },
           { label: "Transferencia", value: s.transferencia || 0, color: "var(--wa)" },
-          { label: "Tarjeta", value: s.tarjeta || 0, color: "var(--card-pay)" },
-          { label: "Pendiente", value: s.pendiente || 0, color: "var(--dim)", dot: "#6b5c33" }
+          { label: "Tarjeta", value: s.tarjeta || 0, color: "var(--card-pay)" }
         ];
+        if (!compact) {
+          defs.push({ label: "Pendiente", value: s.pendiente || 0, color: "var(--dim)", dot: "#6b5c33" });
+        }
         var rows = defs.map(function (d) {
           return '<div class="split-row" style="color:' + d.color + ';">' +
             '<span class="split-label"><span class="split-dot" style="background:' + (d.dot || d.color) + ';"></span>' + d.label + "</span>" +
