@@ -279,9 +279,23 @@
         .finish-box { margin-left: 0; }
         .appt-actions { padding-left: 0; flex-wrap: wrap; }
       }
-      .legend { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.75rem; }
+      .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.5rem 1rem; margin-top: 0.75rem; }
       .legend-item { display: flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; color: var(--dim); }
       .legend-dot { width: 0.75rem; height: 0.75rem; border-radius: 0.25rem; flex-shrink: 0; display: inline-block; }
+      /* Desglose por método de pago: cuatro filas uniformes
+         (Efectivo, Transferencia, Tarjeta, Pendiente), mismo formato
+         y tamaño para todas. */
+      .split-rows { display: flex; flex-direction: column; }
+      .split-row {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 1rem; padding: 0.375rem 0;
+        font-size: 0.875rem; font-weight: 500;
+      }
+      .split-row + .split-row { border-top: 1px solid var(--border); }
+      .split-label { display: flex; align-items: center; gap: 0.5rem; }
+      .split-dot { width: 0.75rem; height: 0.75rem; border-radius: 0.25rem; flex-shrink: 0; display: inline-block; }
+      .split-amount { font-variant-numeric: tabular-nums; }
+      .split-rows-compact .split-row { padding: 0.1875rem 0; font-size: 0.8125rem; }
       .check-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.875rem; }
       .check-row input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
       .day-title {
@@ -478,7 +492,7 @@
             <div class="card" style="padding:1.25rem;text-align:center;">
               <p class="dim" style="margin:0;font-size:0.875rem;letter-spacing:0.04em;text-transform:uppercase;">Ganancias del mes</p>
               <p id="earnings" class="font-display" style="margin:0.25rem 0 0;font-size:3rem;font-weight:700;color:var(--accent);"></p>
-              <p id="earnings-split" class="small dim" style="margin:0.5rem 0 0;"></p>
+              <div id="earnings-split" style="margin:0.75rem auto 0;max-width:18rem;text-align:left;"></div>
               <div style="margin-top:1rem;display:flex;justify-content:center;gap:2rem;">
                 <button type="button" class="stat-btn" id="stat-completed" aria-haspopup="dialog" aria-label="Ver citas realizadas">
                   <span id="completed-count" class="stat-num" style="display:block;"></span>
@@ -500,7 +514,7 @@
               <div class="legend" aria-label="Leyenda de métodos de pago">
                 <span class="legend-item"><span class="legend-dot" style="background:var(--accent);"></span>Efectivo</span>
                 <span class="legend-item"><span class="legend-dot" style="background:var(--wa);"></span>Transferencia</span>
-                <span class="legend-item"><span class="legend-dot" style="background:var(--card-pay);"></span>Tarjeta (neto)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:var(--card-pay);"></span>Tarjeta</span>
                 <span class="legend-item"><span class="legend-dot" style="background:#6b5c33;"></span>Pendiente</span>
               </div>
               <p class="xsmall dim" style="margin:0.5rem 0 0;">Toca una semana para ver cuánto se ganó cada día.</p>
@@ -1202,25 +1216,24 @@
         return out;
       }
 
-      function splitSummaryText(s) {
-        var txt = "Efectivo " + money(s.efectivo) + " · Transferencia " + money(s.transferencia) +
-          " · Tarjeta (neto) " + money(s.tarjeta || 0);
-        if (s.pendiente > 0) txt += " · Pendiente " + money(s.pendiente);
-        if (s.comision > 0) txt += " · Comisión tarjeta ya descontada " + money(s.comision);
-        return txt;
-      }
-
-      /* Desglose con color por método (dorado = efectivo, verde =
-         transferencia, azul = tarjeta neto), para que se lea claro
-         en el detalle de la semana. */
-      function splitSummaryHtml(s) {
-        var parts = [
-          '<span style="color:var(--accent);">Efectivo ' + esc(money(s.efectivo)) + "</span>",
-          '<span style="color:var(--wa);">Transferencia ' + esc(money(s.transferencia)) + "</span>"
+      /* Desglose por método de pago en cuatro filas uniformes:
+         Efectivo, Transferencia, Tarjeta y Pendiente, mismo formato
+         y tamaño para las cuatro, ninguna sola abajo. El monto de
+         Tarjeta ya trae descontada la comisión de BBVA con su IVA;
+         solo se muestra como "Tarjeta", igual que los demás cobros. */
+      function splitRowsHtml(s, compact) {
+        var defs = [
+          { label: "Efectivo", value: s.efectivo || 0, color: "var(--accent)" },
+          { label: "Transferencia", value: s.transferencia || 0, color: "var(--wa)" },
+          { label: "Tarjeta", value: s.tarjeta || 0, color: "var(--card-pay)" },
+          { label: "Pendiente", value: s.pendiente || 0, color: "var(--dim)", dot: "#6b5c33" }
         ];
-        if (s.tarjeta > 0) parts.push('<span style="color:var(--card-pay);">Tarjeta (neto) ' + esc(money(s.tarjeta)) + "</span>");
-        if (s.pendiente > 0) parts.push('<span style="color:var(--dim);">Pendiente ' + esc(money(s.pendiente)) + "</span>");
-        return parts.join(' <span style="color:var(--dim);">·</span> ');
+        var rows = defs.map(function (d) {
+          return '<div class="split-row" style="color:' + d.color + ';">' +
+            '<span class="split-label"><span class="split-dot" style="background:' + (d.dot || d.color) + ';"></span>' + d.label + "</span>" +
+            '<span class="split-amount">' + esc(money(d.value)) + "</span></div>";
+        }).join("");
+        return '<div class="split-rows' + (compact ? " split-rows-compact" : "") + '">' + rows + "</div>";
       }
 
       function monthSplit(appts) {
@@ -1256,7 +1269,7 @@
 
         $("earnings").textContent = money(earnings);
         var splitEl = $("earnings-split");
-        if (splitEl) splitEl.textContent = splitSummaryText(monthSplit(appts));
+        if (splitEl) splitEl.innerHTML = splitRowsHtml(monthSplit(appts));
         $("completed-count").textContent = completed;
         $("canceled-count").textContent = canceled;
 
@@ -1678,16 +1691,16 @@
           var isToday = dd.dateStr === todayStr();
           var splitHtml = "";
           if (dd.earnings > 0) {
-            splitHtml = splitSummaryHtml({ efectivo: dd.efectivo || 0, transferencia: dd.transferencia || 0, tarjeta: dd.tarjeta || 0, pendiente: dd.pendiente || 0 });
+            splitHtml = splitRowsHtml({ efectivo: dd.efectivo || 0, transferencia: dd.transferencia || 0, tarjeta: dd.tarjeta || 0, pendiente: dd.pendiente || 0 }, true);
           }
           return '<li class="week-day-row">' +
             '<span style="min-width:0;">' + capitalize(weekdayFmt.format(dObj)) + " " + dd.day + (isToday ? ' <span class="xsmall" style="color:var(--accent);">(hoy)</span>' : "") +
-            (splitHtml ? '<span class="small" style="display:block;margin-top:0.125rem;font-weight:500;">' + splitHtml + "</span>" : "") + "</span>" +
+            (splitHtml ? '<span style="display:block;margin-top:0.375rem;width:min(15rem,100%);">' + splitHtml + "</span>" : "") + "</span>" +
             '<span class="font-display" style="font-size:1rem;flex-shrink:0;' + (dd.earnings > 0 ? "color:var(--accent);" : "color:var(--dim);") + '">' + esc(money(dd.earnings)) + "</span></li>";
         }).join("");
         box.innerHTML =
           '<div style="border-top:1px solid var(--border);margin-top:0.75rem;padding-top:0.75rem;">' +
-            (week.total > 0 ? '<p class="small" style="margin:0 0 0;font-weight:500;">' + splitSummaryHtml(week) + "</p>" : "") +
+            (week.total > 0 ? '<div style="max-width:20rem;">' + splitRowsHtml(week) + "</div>" : "") +
             '<ul class="divider-list" style="margin-top:0.25rem;">' + rows + "</ul>" +
           "</div>";
       }
