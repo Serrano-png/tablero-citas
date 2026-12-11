@@ -282,23 +282,39 @@
       .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.5rem 1rem; margin-top: 0.75rem; }
       .legend-item { display: flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; color: var(--dim); }
       .legend-dot { width: 0.75rem; height: 0.75rem; border-radius: 0.25rem; flex-shrink: 0; display: inline-block; }
-      /* Desglose por método de pago: cuatro filas uniformes
-         (Efectivo, Transferencia, Tarjeta, Pendiente), mismo formato
-         y tamaño para todas. */
-      .split-rows { display: flex; flex-direction: column; }
+      /* Desglose principal por método de pago: de 2 en 2 por fila
+         (Efectivo | Transferencia y Tarjeta | Pendiente), parejas y
+         simétricas, para que no agarre tanto espacio hacia abajo. */
+      .split-rows {
+        display: grid;
+        /* La columna derecha lleva las etiquetas más largas
+           (Transferencia, Pendiente), así que recibe un poco más. */
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+        column-gap: 0.75rem;
+      }
+      @media (max-width: 400px) {
+        .split-rows:not(.split-rows-compact) .split-row { font-size: 0.75rem; }
+      }
       .split-row {
         display: flex; align-items: center; justify-content: space-between;
-        gap: 1rem; padding: 0.375rem 0;
-        font-size: 0.875rem; font-weight: 500;
+        gap: 0.5rem; padding: 0.25rem 0; min-width: 0;
+        font-size: 0.8125rem; font-weight: 500; line-height: 1.35;
       }
-      .split-row + .split-row { border-top: 1px solid var(--border); }
-      .split-label { display: flex; align-items: center; gap: 0.5rem; }
-      .split-dot { width: 0.75rem; height: 0.75rem; border-radius: 0.25rem; flex-shrink: 0; display: inline-block; }
-      .split-amount { font-variant-numeric: tabular-nums; }
+      .split-rows:not(.split-rows-compact) .split-row:nth-child(n+3) {
+        border-top: 1px solid var(--border);
+      }
+      .split-label {
+        display: flex; align-items: center; gap: 0.375rem;
+        min-width: 0; white-space: nowrap;
+      }
+      .split-dot { width: 0.625rem; height: 0.625rem; border-radius: 0.1875rem; flex-shrink: 0; display: inline-block; }
+      .split-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
       /* Variante compacta (desglose por día): Efectivo, Transferencia
          y Tarjeta apretadas en una columna dentro de cada día, que ya
          va de 2 en 2 por fila. Sin "Pendiente" en los días. */
-      .split-rows-compact { margin-top: 0.125rem; }
+      .split-rows-compact {
+        display: flex; flex-direction: column; margin-top: 0.125rem;
+      }
       .split-rows-compact .split-row {
         padding: 0.0625rem 0; font-size: 0.75rem; line-height: 1.35; gap: 0.5rem;
       }
@@ -519,7 +535,7 @@
             <div class="card" style="padding:1.25rem;text-align:center;">
               <p class="dim" style="margin:0;font-size:0.875rem;letter-spacing:0.04em;text-transform:uppercase;">Ganancias del mes</p>
               <p id="earnings" class="font-display" style="margin:0.25rem 0 0;font-size:3rem;font-weight:700;color:var(--accent);"></p>
-              <div id="earnings-split" style="margin:0.75rem auto 0;max-width:18rem;text-align:left;"></div>
+              <div id="earnings-split" style="margin:0.75rem auto 0;max-width:26rem;text-align:left;"></div>
               <div style="margin-top:1rem;display:flex;justify-content:center;gap:2rem;">
                 <button type="button" class="stat-btn" id="stat-completed" aria-haspopup="dialog" aria-label="Ver citas realizadas">
                   <span id="completed-count" class="stat-num" style="display:block;"></span>
@@ -1243,10 +1259,10 @@
         return out;
       }
 
-      /* Desglose por método de pago en filas uniformes, mismo formato
-         y tamaño para todas, ninguna sola abajo. En el desglose
-         principal (mes y resumen de la semana) van las cuatro:
-         Efectivo, Transferencia, Tarjeta y Pendiente. En el desglose
+      /* Desglose por método de pago, mismo formato y tamaño para
+         todas. En el desglose principal (mes y resumen de la semana)
+         van las cuatro de 2 en 2 por fila: Efectivo | Transferencia
+         y Tarjeta | Pendiente. En el desglose
          compacto de cada día "Pendiente" no se muestra (solo quedan
          Efectivo, Transferencia y Tarjeta), aunque sigue contando en
          los totales. El monto de Tarjeta ya trae descontada la
@@ -1736,7 +1752,7 @@
         }).join("");
         box.innerHTML =
           '<div style="border-top:1px solid var(--border);margin-top:0.5rem;padding-top:0.5rem;">' +
-            (week.total > 0 ? '<div style="max-width:20rem;">' + splitRowsHtml(week) + "</div>" : "") +
+            (week.total > 0 ? splitRowsHtml(week) : "") +
             '<ul class="divider-list week-days" style="margin-top:0.125rem;">' + rows + "</ul>" +
           "</div>";
       }
