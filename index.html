@@ -295,7 +295,20 @@
       .split-label { display: flex; align-items: center; gap: 0.5rem; }
       .split-dot { width: 0.75rem; height: 0.75rem; border-radius: 0.25rem; flex-shrink: 0; display: inline-block; }
       .split-amount { font-variant-numeric: tabular-nums; }
-      .split-rows-compact .split-row { padding: 0.1875rem 0; font-size: 0.8125rem; }
+      /* Variante compacta (desglose por día): las cuatro operaciones
+         apretadas en una columna dentro de cada día, que ya va de
+         2 en 2 por fila. Las cuatro siguen parejas y con su monto. */
+      .split-rows-compact { margin-top: 0.125rem; }
+      .split-rows-compact .split-row {
+        padding: 0.0625rem 0; font-size: 0.75rem; line-height: 1.35; gap: 0.5rem;
+      }
+      .split-rows-compact .split-row + .split-row { border-top: none; }
+      .split-rows-compact .split-label {
+        gap: 0.375rem; min-width: 0; white-space: nowrap;
+        overflow: hidden; text-overflow: ellipsis;
+      }
+      .split-rows-compact .split-dot { width: 0.5rem; height: 0.5rem; border-radius: 0.125rem; }
+      .split-rows-compact .split-amount { white-space: nowrap; }
       .check-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.875rem; }
       .check-row input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
       .day-title {
@@ -320,9 +333,23 @@
       .week-bar-group { cursor: pointer; -webkit-tap-highlight-color: transparent; }
       .week-bar-group:focus { outline: none; }
       .week-bar-group:focus .week-bar { stroke: var(--text); stroke-width: 1.5; }
-      .week-day-row {
-        display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
-        padding: 0.625rem 0;
+      /* Detalle día por día, compacto: los días van de 2 en 2 por fila
+         (dos columnas) en vez de una sola columna larga, cada uno con
+         su encabezado y total en una línea y el desglose apretado
+         debajo, para que la sección no alargue tanto la aplicación. */
+      .week-days {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        column-gap: 1rem;
+      }
+      .week-days > li { border-top: 1px solid var(--border); }
+      .week-day-row { padding: 0.375rem 0; min-width: 0; }
+      .week-day-head {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem;
+      }
+      .week-day-name { font-size: 0.8125rem; font-weight: 500; line-height: 1.3; min-width: 0; }
+      .week-day-total {
+        font-family: var(--font-display); font-size: 0.875rem; font-weight: 600;
+        line-height: 1.3; flex-shrink: 0; font-variant-numeric: tabular-nums;
       }
 
       /* Precios */
@@ -1694,14 +1721,17 @@
             splitHtml = splitRowsHtml({ efectivo: dd.efectivo || 0, transferencia: dd.transferencia || 0, tarjeta: dd.tarjeta || 0, pendiente: dd.pendiente || 0 }, true);
           }
           return '<li class="week-day-row">' +
-            '<span style="min-width:0;">' + capitalize(weekdayFmt.format(dObj)) + " " + dd.day + (isToday ? ' <span class="xsmall" style="color:var(--accent);">(hoy)</span>' : "") +
-            (splitHtml ? '<span style="display:block;margin-top:0.375rem;width:min(15rem,100%);">' + splitHtml + "</span>" : "") + "</span>" +
-            '<span class="font-display" style="font-size:1rem;flex-shrink:0;' + (dd.earnings > 0 ? "color:var(--accent);" : "color:var(--dim);") + '">' + esc(money(dd.earnings)) + "</span></li>";
+            '<div class="week-day-head">' +
+              '<span class="week-day-name">' + capitalize(weekdayFmt.format(dObj)) + " " + dd.day + (isToday ? ' <span class="xsmall" style="color:var(--accent);">(hoy)</span>' : "") + "</span>" +
+              '<span class="week-day-total" style="' + (dd.earnings > 0 ? "color:var(--accent);" : "color:var(--dim);") + '">' + esc(money(dd.earnings)) + "</span>" +
+            "</div>" +
+            splitHtml +
+          "</li>";
         }).join("");
         box.innerHTML =
-          '<div style="border-top:1px solid var(--border);margin-top:0.75rem;padding-top:0.75rem;">' +
+          '<div style="border-top:1px solid var(--border);margin-top:0.5rem;padding-top:0.5rem;">' +
             (week.total > 0 ? '<div style="max-width:20rem;">' + splitRowsHtml(week) + "</div>" : "") +
-            '<ul class="divider-list" style="margin-top:0.25rem;">' + rows + "</ul>" +
+            '<ul class="divider-list week-days" style="margin-top:0.125rem;">' + rows + "</ul>" +
           "</div>";
       }
 
