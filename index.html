@@ -34,6 +34,7 @@
         --danger: #d08a76;
         --wa: #25d366;
         --card-pay: #8ab8dd;
+        --free: #c9a7eb;
         --radius: 14px;
         --font-display: "Oswald", "Arial Narrow", system-ui, sans-serif;
         --font-body: "Inter", system-ui, -apple-system, sans-serif;
@@ -268,6 +269,7 @@
       .tag-pay-efectivo { color: var(--accent); }
       .tag-pay-transferencia { color: var(--wa); }
       .tag-pay-tarjeta { color: var(--card-pay); }
+      .tag-pay-gratis { color: var(--free); border-color: var(--free); }
       .tag-pay-pendiente { color: var(--dim); }
       .tags-row { margin-top: 0.375rem; display: flex; flex-wrap: wrap; gap: 0.375rem; }
       .finish-box {
@@ -1203,7 +1205,7 @@
 
       function normalizeAppts(rows) {
         return rows.map(function (row) {
-          var pm = (row.payment_method === "efectivo" || row.payment_method === "transferencia" || row.payment_method === "tarjeta")
+          var pm = (row.payment_method === "efectivo" || row.payment_method === "transferencia" || row.payment_method === "tarjeta" || row.payment_method === "gratis")
             ? row.payment_method : null;
           return {
             id: row.id,
@@ -1234,10 +1236,13 @@
          terminar el corte. Si el resto se cobró con tarjeta, cuenta
          solo el neto que llega al banco (ya descontadas la comisión
          de BBVA y su IVA), y `comision` guarda lo descontado. El
-         total es efectivo + transferencia + tarjeta neto + pendiente. */
+         total es efectivo + transferencia + tarjeta neto + pendiente.
+         Un corte gratis (lealtad) cuenta $0 en todo: ni precio, ni
+         resto, ni anticipo como ingreso, y tampoco queda pendiente. */
       function apptSplit(a) {
         var out = { efectivo: 0, transferencia: 0, tarjeta: 0, pendiente: 0, comision: 0, total: 0 };
         if (!a || a.canceled) return out;
+        if (a.paymentMethod === "gratis") return out;
         var precio = a.price || 0;
         var anticipo = (typeof a.transferReference === "string" && a.transferReference.trim() !== "") ? 50 : 0;
         var resto = precio - anticipo;
@@ -1847,7 +1852,7 @@
           '<div style="display:flex;align-items:flex-start;gap:0.75rem;">' +
             '<div class="appt-time">' +
               '<p class="font-display" style="margin:0;font-size:1rem;line-height:1.25;font-weight:600;white-space:nowrap;color:var(--accent);">' + esc(formatTime(a.time)) + '</p>' +
-              '<p class="xsmall dim" style="margin:0;">' + esc(money(a.price)) + '</p>' +
+              '<p class="xsmall dim" style="margin:0;">' + esc(money(a.paymentMethod === "gratis" ? 0 : a.price)) + '</p>' +
             '</div>' +
             '<div style="flex:1;min-width:0;">' +
               '<p style="margin:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(a.customerName) + '</p>' +
@@ -1864,6 +1869,7 @@
           if (a.paymentMethod === "efectivo") tags.push('<span class="tag tag-pay-efectivo">Efectivo</span>');
           else if (a.paymentMethod === "transferencia") tags.push('<span class="tag tag-pay-transferencia">Transferencia</span>');
           else if (a.paymentMethod === "tarjeta") tags.push('<span class="tag tag-pay-tarjeta">Tarjeta</span>');
+          else if (a.paymentMethod === "gratis") tags.push('<span class="tag tag-pay-gratis">Corte gratis</span>');
           else tags.push('<span class="tag tag-pay-pendiente">Pendiente</span>');
         }
         if (tags.length > 0) {
@@ -1942,7 +1948,8 @@
             '<button type="button" class="btn-accent finish-efectivo" style="flex:1 1 40%;width:auto;padding:0.625rem;">Efectivo</button>' +
             '<button type="button" class="btn-outline finish-transferencia" style="flex:1 1 40%;width:auto;padding:0.625rem;border-color:var(--wa);color:var(--wa);">Transferencia</button>' +
             '<button type="button" class="btn-outline finish-tarjeta" style="flex:1 1 40%;width:auto;padding:0.625rem;border-color:var(--card-pay);color:var(--card-pay);">Tarjeta</button>' +
-            '<button type="button" class="btn-outline finish-volver" style="flex:1 1 40%;width:auto;padding:0.625rem;">Volver</button>' +
+            '<button type="button" class="btn-outline finish-gratis" style="flex:1 1 40%;width:auto;padding:0.625rem;border-color:var(--free);color:var(--free);">Corte gratis</button>' +
+            '<button type="button" class="btn-outline finish-volver" style="flex:1 1 100%;width:auto;padding:0.625rem;">Volver</button>' +
           '</div>';
         li.appendChild(box);
         var errEl = box.querySelector("[role='alert']");
@@ -1959,7 +1966,7 @@
               for (var b2 = 0; b2 < btns.length; b2++) btns[b2].disabled = false;
               return;
             }
-            notify("Corte terminado.", "ok");
+            notify(method === "gratis" ? "Corte gratis registrado ($0)." : "Corte terminado.", "ok");
             // La fila avanza: al recargar, la terminada sale de las
             // pendientes y la siguiente por atender queda arriba.
             state.scrollToTodayNext = true;
@@ -1969,6 +1976,7 @@
         box.querySelector(".finish-efectivo").addEventListener("click", function () { doFinish("efectivo"); });
         box.querySelector(".finish-transferencia").addEventListener("click", function () { doFinish("transferencia"); });
         box.querySelector(".finish-tarjeta").addEventListener("click", function () { doFinish("tarjeta"); });
+        box.querySelector(".finish-gratis").addEventListener("click", function () { doFinish("gratis"); });
       }
 
       /* ============ Editar cita ============ */
