@@ -662,6 +662,10 @@
                   <input id="walkin-name" class="input" type="text" autocomplete="off" aria-label="Nombre del cliente" />
                 </div>
                 <div style="margin-top:0.75rem;">
+                  <label class="field-label" for="walkin-phone">WhatsApp del cliente (para su tarjeta fiel)</label>
+                  <input id="walkin-phone" class="input" type="tel" inputmode="tel" autocomplete="off" placeholder="686 000 0000" aria-label="WhatsApp del cliente" />
+                </div>
+                <div style="margin-top:0.75rem;">
                   <label class="field-label" for="walkin-service">Servicio</label>
                   <select id="walkin-service" class="input" aria-label="Servicio"></select>
                 </div>
@@ -676,6 +680,7 @@
                 </div>
                 <p id="walkin-error" role="alert" class="error-text hidden" style="margin-top:0.75rem;"></p>
                 <button type="submit" id="walkin-btn" class="btn-accent" style="margin-top:1rem;">Registrar walk-in</button>
+                <a id="walkin-whatsapp" class="btn-outline hidden" style="margin-top:0.75rem;padding:0.75rem 1rem;text-align:center;text-decoration:none;" target="_blank" rel="noopener">Enviar tarjeta por WhatsApp</a>
               </form>
             </div>
           </section>
@@ -2183,9 +2188,23 @@
             btn.disabled = false; btn.textContent = "Registrar walk-in";
             if (result.kind === "wrong_pin") { onWrongPin(); return; }
             if (result.kind === "error") { err.textContent = result.message; show(err); return; }
+            var phone = $("walkin-phone").value.replace(/\D/g, "");
             $("walkin-name").value = "";
             notify("Walk-in registrado.", "ok");
             loadMonth();
+            if (phone.length >= 10) {
+              var wa = $("walkin-whatsapp");
+              fetch(SUPABASE_URL + "/functions/v1/owner-loyalty", { method: "POST", headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ action: "find-or-create", customer_name: name, phone: phone }) })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                  var code = d.access_code || "";
+                  var msg = "Hola " + name + ", gracias por tu visita a AS Barber Shop 💈 Esta es tu tarjeta de cliente fiel: 7 visitas = 1 corte gratis. Tu código es: " + code + " Entra aquí, escribe tu código y guarda tu QR: https://serrano-png.github.io/asbarbershop/ Enséñamelo en cada visita y se registra sola.";
+                  wa.href = "https://wa.me/52" + phone.slice(-10) + "?text=" + encodeURIComponent(msg);
+                  wa.textContent = "Enviar tarjeta por WhatsApp a " + name;
+                  show(wa);
+                })
+                .catch(function () { err.textContent = "Walk-in registrado, pero no se pudo crear la tarjeta fiel."; show(err); });
+            }
           });
         });
       })();
