@@ -2482,16 +2482,32 @@
   }
   btn.addEventListener('click',async function(){
     if(stream){stop();return}
-    if(!('BarcodeDetector' in window)){msg.textContent='Este celular no admite escaneo directo. Escribe el código del cliente en la página.';return}
+
     try{
       stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
       video.srcObject=stream;video.classList.remove('hidden');await video.play();
-      var det=new BarcodeDetector({formats:['qr_code']});
-      (async function loop(){
-        if(!stream)return;
-        try{var codes=await det.detect(video);if(codes.length){register(codes[0].rawValue.trim());return}}catch(e){}
-        requestAnimationFrame(loop);
-      })();
+      if('BarcodeDetector' in window){
+        var det=new BarcodeDetector({formats:['qr_code']});
+        (async function loop(){
+          if(!stream)return;
+          try{var codes=await det.detect(video);if(codes.length){register(codes[0].rawValue.trim());return}}catch(e){}
+          requestAnimationFrame(loop);
+        })();
+      }else{
+        await new Promise(function(res,rej){var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+        var canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+        (function loop(){
+          if(!stream)return;
+          if(video.readyState===video.HAVE_ENOUGH_DATA){
+            canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+            ctx.drawImage(video,0,0);
+            var img=ctx.getImageData(0,0,canvas.width,canvas.height);
+            var code=window.jsQR&&jsQR(img.data,img.width,img.height);
+            if(code&&code.data){register(code.data.trim());return}
+          }
+          requestAnimationFrame(loop);
+        })();
+      }
     }catch(e){msg.textContent='No se pudo abrir la cámara. Revisa el permiso.'}
   });
 })();
