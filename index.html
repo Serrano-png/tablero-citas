@@ -2197,7 +2197,14 @@
               fetch(SUPABASE_URL + "/functions/v1/owner-loyalty", { method: "POST", headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ action: "find-or-create", customer_name: name, phone: phone }) })
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
+                  if (d.access_code) return d;
+                  // Tarjeta que ya existía: el código guardado no se puede recuperar, se genera uno nuevo.
+                  return fetch(SUPABASE_URL + "/functions/v1/owner-loyalty", { method: "POST", headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ action: "issue-code", card_id: d.card && d.card.id }) })
+                    .then(function (r) { return r.json(); });
+                })
+                .then(function (d) {
                   var code = d.access_code || "";
+                  if (!code) throw new Error("sin codigo");
                   var msg = "Hola " + name + ", gracias por tu visita a AS Barber Shop 💈 Esta es tu tarjeta de cliente fiel: 7 visitas = 1 corte gratis. Tu código es: " + code + " Entra aquí, escribe tu código y guarda tu QR: https://serrano-png.github.io/asbarbershop/ Enséñamelo en cada visita y se registra sola.";
                   wa.href = "https://wa.me/52" + phone.slice(-10) + "?text=" + encodeURIComponent(msg);
                   wa.textContent = "Enviar tarjeta por WhatsApp a " + name;
