@@ -2335,6 +2335,10 @@
             '<button type="button" id="card-redeem" class="btn-outline-accent"' + (busy || card.rewards < 1 ? " disabled" : "") + '>' +
               '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>' +
               'Canjear corte gratis</button>' +
+            '<div style="display:flex;gap:0.5rem;">' +
+              '<input id="card-phone-edit" type="tel" inputmode="numeric" maxlength="10" value="' + esc(card.phone) + '" aria-label="Celular del cliente" style="flex:1;min-width:0;" />' +
+              '<button type="button" id="card-phone-save" class="btn-outline"' + (busy ? " disabled" : "") + '>Editar celular</button>' +
+            '</div>' +
             '<button type="button" id="card-issue" class="btn-outline"' + (busy ? " disabled" : "") + '>' +
               '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>' +
               'Generar código privado nuevo</button>' +
@@ -2344,6 +2348,19 @@
         $("card-mark").addEventListener("click", function () { cardAction("mark"); });
         $("card-redeem").addEventListener("click", function () { cardAction("redeem"); });
         $("card-issue").addEventListener("click", function () { cardAction("issue"); });
+        $("card-phone-save").addEventListener("click", function () {
+          var phone = $("card-phone-edit").value.replace(/\D/g, "");
+          if (!/^\d{10}$/.test(phone)) { renderCard("El celular debe tener 10 dígitos."); return; }
+          state.cardBusy = true; renderCard(null);
+          callRpc("update_loyalty_phone", { p_card_id: state.card.id, p_phone: phone, p_pin: state.pin }).then(function (result) {
+            state.cardBusy = false;
+            if (result.kind === "wrong_pin") { onWrongPin(); return; }
+            if (result.kind === "error") { renderCard(result.message); return; }
+            var normalized = normalizeCard(result.data);
+            if (normalized.card) { var prevCode = state.card.accessCode; state.card = normalized.card; if (!state.card.accessCode) state.card.accessCode = prevCode; }
+            renderCard(null); notify("Celular actualizado. Sus sellos quedan igual; si perdió su código, genera uno nuevo y mándaselo por WhatsApp.", "ok");
+          });
+        });
       }
 
       function cardAction(kind) {
