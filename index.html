@@ -641,7 +641,7 @@
                   <input id="manual-name" class="input" type="text" autocomplete="off" aria-label="Nombre del cliente" />
                 </div>
                 <div style="margin-top:0.75rem;">
-                  <label class="field-label" for="manual-phone">Celular (10 dígitos)</label>
+                  <label class="field-label" for="manual-phone">Celular (10 dígitos, o +1 y 10 de EE. UU.)</label>
                   <input id="manual-phone" class="input" type="tel" inputmode="numeric" autocomplete="off" aria-label="Celular (10 dígitos)" />
                 </div>
                 <label class="check-row" for="manual-eyebrows">
@@ -769,7 +769,7 @@
             <input id="edit-name" class="input" type="text" autocomplete="off" />
           </div>
           <div style="margin-top:1rem;">
-            <label class="field-label" for="edit-phone">Celular (10 dígitos)</label>
+            <label class="field-label" for="edit-phone">Celular (10 dígitos, o +1 y 10 de EE. UU.)</label>
             <input id="edit-phone" class="input" type="tel" inputmode="numeric" autocomplete="off" />
           </div>
           <div style="margin-top:1rem;">
@@ -1895,7 +1895,7 @@
         } else if (!a.isWalkin && a.customerPhone) {
           html += '<div style="margin-top:0.5rem;display:flex;flex-wrap:wrap;gap:0.5rem;">' +
             '<a class="pill-btn" href="tel:' + esc(a.customerPhone) + '" aria-label="Llamar a ' + esc(a.customerName) + '">' + ICON_PHONE + esc(a.customerPhone) + '</a>' +
-            '<a class="pill-btn" href="https://wa.me/52' + esc(digitsOnly(a.customerPhone, 15)) + (a.date === todayStr() && !a.completed ? '?text=' + encodeURIComponent('Hola ' + a.customerName + ', te recuerdo tu cita de hoy a las ' + formatTime(a.time) + ' en AS Barber Shop 💈 ¿Me confirmas que vienes?') : '') + '" target="_blank" rel="noreferrer" aria-label="WhatsApp a ' + esc(a.customerName) + '">' + ICON_WA + 'WhatsApp</a>' +
+            '<a class="pill-btn" href="https://wa.me/' + esc((function(d){return d.length===11&&d.charAt(0)==='1'?d:'52'+d.slice(-10);})(digitsOnly(a.customerPhone,15))) + (a.date === todayStr() && !a.completed ? '?text=' + encodeURIComponent('Hola ' + a.customerName + ', te recuerdo tu cita de hoy a las ' + formatTime(a.time) + ' en AS Barber Shop 💈 ¿Me confirmas que vienes?') : '') + '" target="_blank" rel="noreferrer" aria-label="WhatsApp a ' + esc(a.customerName) + '">' + ICON_WA + 'WhatsApp</a>' +
           '</div>';
         }
         html += '</div></div>';
@@ -2029,7 +2029,7 @@
       function closeEdit() { hide($("edit-modal")); state.editingId = null; }
       $("edit-close").addEventListener("click", closeEdit);
       $("edit-modal").addEventListener("click", function (e) { if (e.target === this) closeEdit(); });
-      $("edit-phone").addEventListener("input", function () { this.value = digitsOnly(this.value, 10); });
+      $("edit-phone").addEventListener("input", function () { var plus=this.value.trim().charAt(0)==="+"; this.value=(plus?"+":"")+digitsOnly(this.value,11); });
       $("edit-form").addEventListener("submit", function (e) {
         e.preventDefault();
         var a = findAppt(state.editingId);
@@ -2039,7 +2039,7 @@
         var serviceId = $("edit-service").value;
         var err = $("edit-error");
         if (!name) { err.textContent = "El nombre no puede ir vacío."; show(err); return; }
-        if (!/^\d{10}$/.test(phone)) { err.textContent = "El celular debe tener 10 dígitos."; show(err); return; }
+        phone = phone.replace(/\D/g,""); if (!(/^(\d{10}|1\d{10})$/.test(phone))) { err.textContent = "Escribe 10 dígitos de México o +1 y 10 de EE. UU."; show(err); return; }
         hide(err);
         var btn = $("edit-save");
         btn.disabled = true; btn.textContent = "Guardando…";
@@ -2114,7 +2114,7 @@
         setInterval(resetManualDate, 60000);
 
         var manualPhone = $("manual-phone");
-        if (manualPhone) manualPhone.addEventListener("input", function () { this.value = digitsOnly(this.value, 10); });
+        if (manualPhone) manualPhone.addEventListener("input", function () { var plus=this.value.trim().charAt(0)==="+"; this.value=(plus?"+":"")+digitsOnly(this.value,11); });
 
         var manualForm = $("manual-form");
         if (manualForm) manualForm.addEventListener("submit", function (e) {
@@ -2129,7 +2129,7 @@
           if (!dateVal) { err.textContent = "Elige la fecha."; show(err); return; }
           if (!timeVal) { err.textContent = "Elige la hora."; show(err); return; }
           if (!name) { err.textContent = "Escribe el nombre del cliente."; show(err); return; }
-          if (!/^\d{10}$/.test(phone)) { err.textContent = "El celular debe tener 10 dígitos."; show(err); return; }
+          phone = phone.replace(/\D/g,""); if (!(/^(\d{10}|1\d{10})$/.test(phone))) { err.textContent = "Escribe 10 dígitos de México o +1 y 10 de EE. UU."; show(err); return; }
           hide(err);
           var btn = $("manual-btn");
           btn.disabled = true; btn.textContent = "Agendando…";
