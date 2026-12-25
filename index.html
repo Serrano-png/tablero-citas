@@ -2211,7 +2211,7 @@
                   wa.textContent = "Enviar tarjeta por WhatsApp a " + name;
                   show(wa);
                 })
-                .catch(function () { err.textContent = "Walk-in registrado, pero no se pudo crear la tarjeta fiel."; show(err); });
+                .catch(function (e) { if (e && e.message === "cancelado") { notify("Walk-in registrado. Su tarjeta y QR quedan como estaban.", "ok"); return; } err.textContent = "Walk-in registrado, pero no se pudo crear la tarjeta fiel."; show(err); });
             }
           });
         });
