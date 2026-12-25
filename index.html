@@ -2198,6 +2198,7 @@
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
                   if (d.access_code) return d;
+                  if (!window.confirm("Este cliente ya tiene tarjeta. Generar código nuevo invalida su QR anterior. ¿Seguir?")) throw new Error("cancelado");
                   // Tarjeta que ya existía: el código guardado no se puede recuperar, se genera uno nuevo.
                   return fetch(SUPABASE_URL + "/functions/v1/owner-loyalty", { method: "POST", headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ action: "issue-code", card_id: d.card && d.card.id }) })
                     .then(function (r) { return r.json(); });
